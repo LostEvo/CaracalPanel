@@ -39,8 +39,8 @@ export default async function ServerStartupPage({ params }: { params: Promise<{ 
         <CardHeader>
           <CardTitle>{t("command")}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-2">
-          <CodeBlock code={server.startup} label={t("command")} />
+        <CardContent className="grid min-w-0 gap-2">
+          <CodeBlock code={server.startup} label={t("command")} wrap />
           <p className="text-xs text-fg-faint">{t("commandHint", { placeholder: "{{SERVER_MEMORY}}" })}</p>
         </CardContent>
         <DescriptionList

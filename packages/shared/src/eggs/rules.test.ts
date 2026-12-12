@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkRules, parseRules, phpRegexToJs, stringifyRules, validateVariableValue } from "./rules";
+import {
+  checkRules,
+  parseRules,
+  phpRegexToJs,
+  stringifyRules,
+  validateVariableValue,
+  variableChoices,
+} from "./rules";
 
 describe("parseRules", () => {
   it("zerlegt Text- und Listenform", () => {
@@ -85,5 +92,25 @@ describe("validateVariableValue", () => {
 
   it("übergeht unbekannte Regeln", () => {
     expect(validateVariableValue("x", "date")).toBeNull();
+  });
+});
+
+describe("variableChoices", () => {
+  it("liefert die erlaubten Werte bei in:", () => {
+    expect(variableChoices("required|string|in:true,false", "true")).toEqual(["true", "false"]);
+    expect(variableChoices(["required", "in:vanilla,paper,paper"], "paper")).toEqual(["vanilla", "paper"]);
+  });
+
+  it("leitet bei boolean die Schreibweise aus dem Wert ab", () => {
+    expect(variableChoices("required|boolean", "1")).toEqual(["1", "0"]);
+    expect(variableChoices("required|boolean", "false")).toEqual(["true", "false"]);
+  });
+
+  it("bleibt Textfeld ohne required, ohne feste Werte oder bei fremdem Wert", () => {
+    expect(variableChoices("nullable|in:a,b", "a")).toBeNull();
+    expect(variableChoices("required|string|max:20", "x")).toBeNull();
+    expect(variableChoices("required|in:a,b", "c")).toBeNull();
+    expect(variableChoices("required|boolean", "yes")).toBeNull();
+    expect(variableChoices("required|string|in:4020", "4020")).toBeNull();
   });
 });

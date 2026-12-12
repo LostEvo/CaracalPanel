@@ -132,6 +132,31 @@ export function parseRules(rules: string | readonly string[]): ParsedRule[] {
     });
 }
 
+/**
+ * Feste Auswahl für eine Variable, wenn ihre Regeln nur bestimmte Werte zulassen: die Werte aus "in:…"
+ * oder bei "boolean" die beiden Schreibweisen, die der aktuelle Wert nutzt ("true"/"false" oder "1"/"0").
+ * Nur für Pflichtfelder (ein leerer Wert ließe sich in einer Auswahl nicht wählen) und nur, wenn der
+ * aktuelle Wert darin vorkommt und es mindestens zwei Werte gibt – sonst `null`, und das Feld bleibt ein Textfeld.
+ */
+export function variableChoices(rules: string | readonly string[], value: string): string[] | null {
+  const parsed = parseRules(rules);
+  const names = new Set(parsed.map((rule) => rule.name));
+  if (!names.has("required")) {
+    return null;
+  }
+  const allowed = parsed.find((rule) => rule.name === "in");
+  let choices: string[] | null = null;
+  if (allowed) {
+    choices = [...new Set(allowed.args.filter((arg) => arg !== ""))];
+  } else if (names.has("boolean") || names.has("bool")) {
+    choices = value === "1" || value === "0" ? ["1", "0"] : ["true", "false"];
+  }
+  if (!choices || choices.length < 2 || choices.length > 50 || !choices.includes(value)) {
+    return null;
+  }
+  return choices;
+}
+
 /** Regeln zurück in die Textform "a|b:1". */
 export function stringifyRules(rules: readonly ParsedRule[]): string {
   return rules

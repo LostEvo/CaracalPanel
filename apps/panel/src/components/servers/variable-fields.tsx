@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { variableChoices } from "@gsp/shared";
 import { Field, fieldAria } from "@/components/form/field";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { variableFieldName } from "@/lib/server-form";
 
 export interface VariableFieldValue {
@@ -33,6 +35,7 @@ export function VariableFields({
       {variables.map((variable) => {
         const name = variableFieldName(variable.envName);
         const error = errors(name);
+        const choices = variable.editable ? variableChoices(variable.rules, variable.value) : null;
         const hint = showRules
           ? ta("envHint", { env: variable.envName, rules: variable.rules || "–" })
           : (variable.description ?? undefined);
@@ -49,15 +52,34 @@ export function VariableFields({
               </span>
             }
           >
-            <Input
-              {...fieldAria(name, error, hint !== undefined)}
-              defaultValue={variable.value}
-              readOnly={!variable.editable}
-              maxLength={4096}
-              autoComplete="off"
-              spellCheck={false}
-              className="data"
-            />
+            {choices ? (
+              <Select name={name} defaultValue={variable.value}>
+                <SelectTrigger
+                  {...fieldAria(name, error, hint !== undefined)}
+                  name={undefined}
+                  className="data"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {choices.map((choice) => (
+                    <SelectItem key={choice} value={choice} className="data">
+                      {choice}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                {...fieldAria(name, error, hint !== undefined)}
+                defaultValue={variable.value}
+                readOnly={!variable.editable}
+                maxLength={4096}
+                autoComplete="off"
+                spellCheck={false}
+                className="data"
+              />
+            )}
           </Field>
         );
       })}

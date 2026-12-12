@@ -6,12 +6,25 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-/** Mehrzeiliger Code (z. B. Konfigurationsdateien) mit Kopierknopf. */
-export function CodeBlock({ code, label, className }: { code: string; label: string; className?: string }) {
+/**
+ * Mehrzeiliger Code (z. B. Konfigurationsdateien) mit Kopierknopf. Lange Zeilen scrollen im Block;
+ * mit `wrap` brechen sie um (z. B. Startbefehle, die nur aus einer langen Zeile bestehen).
+ */
+export function CodeBlock({
+  code,
+  label,
+  className,
+  wrap = false,
+}: {
+  code: string;
+  label: string;
+  className?: string;
+  wrap?: boolean;
+}) {
   const t = useTranslations("common");
   const [copied, setCopied] = useState(false);
   return (
-    <div className={cn("relative rounded-md border border-line bg-sunken", className)}>
+    <div className={cn("relative min-w-0 rounded-md border border-line bg-sunken", className)}>
       <Button
         variant="secondary"
         size="sm"
@@ -31,7 +44,10 @@ export function CodeBlock({ code, label, className }: { code: string; label: str
       <pre
         aria-label={label}
         tabIndex={0}
-        className="data overflow-x-auto p-4 pr-28 text-xs leading-relaxed text-fg"
+        className={cn(
+          "data overflow-x-auto p-4 pr-28 text-xs leading-relaxed text-fg",
+          wrap && "break-all whitespace-pre-wrap",
+        )}
       >
         <code>{code}</code>
       </pre>
