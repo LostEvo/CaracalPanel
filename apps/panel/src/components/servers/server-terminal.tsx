@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 import type { Terminal } from "@xterm/xterm";
 import type { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
+import { copyToClipboard, terminalText } from "@/lib/terminal-copy";
 import { formatTerminalLine, isSafeLink } from "@/lib/terminal-format";
+
+export { copyToClipboard };
 
 export const TERMINAL_SCROLLBACK = 5000;
 
@@ -58,11 +61,13 @@ function openLink(event: MouseEvent, uri: string) {
   }
 }
 
-/** Ergebnis einer Suche im Terminal, für Tastatur und Knöpfe. */
+/** Zugriff auf das Terminal für Suche, Kopieren und Sprung ans Ende (Tastatur und Knöpfe). */
 export interface TerminalSearch {
   find(term: string, direction: "next" | "previous"): boolean;
   clear(): void;
   scrollToBottom(): void;
+  /** Markierter Text, sonst die gesamte Ausgabe im Scrollback. */
+  copyText(): { text: string; scope: "selection" | "all" };
 }
 
 /**
@@ -73,11 +78,18 @@ export function ServerTerminal({
   sink,
   label,
   onSearchReady,
+  onCopied,
 }: {
   sink: TerminalSink;
   label: string;
   onSearchReady?: (search: TerminalSearch | null) => void;
+  /** Rückmeldung nach Strg+C im Terminal (true = kopiert). */
+  onCopied?: (ok: boolean) => void;
 }) {
+  const onCopiedRef = useRef(onCopied);
+  useEffect(() => {
+    onCopiedRef.current = onCopied;
+  }, [onCopied]);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -126,6 +138,24 @@ export function ServerTerminal({
       terminal.loadAddon(search);
       terminal.loadAddon(new WebLinksAddon(openLink));
       terminal.open(container);
+      // Strg/Cmd+C kopiert die Markierung, Strg/Cmd+A markiert alles (Eingaben laufen nicht über das Terminal)
+      terminal.attachCustomKeyEventHandler((event) => {
+        if (event.type !== "keydown" || !(event.ctrlKey || event.metaKey) || event.altKey) {
+          return true;
+        }
+        const key = event.key.toLowerCase();
+        if ((key === "c" || key === "insert") && terminal.hasSelection()) {
+          event.preventDefault();
+          void copyToClipboard(terminal.getSelection().trimEnd()).then((ok) => onCopiedRef.current?.(ok));
+          return false;
+        }
+        if (key === "a") {
+          event.preventDefault();
+          terminal.selectAll();
+          return false;
+        }
+        return true;
+      });
       const textarea = container.querySelector("textarea");
       textarea?.setAttribute("aria-label", label);
       fit.fit();
@@ -155,6 +185,10 @@ export function ServerTerminal({
         scrollToBottom: () => {
           terminal.scrollToBottom();
         },
+        copyText: () =>
+          terminal.hasSelection()
+            ? { text: terminal.getSelection().trimEnd(), scope: "selection" }
+            : { text: terminalText(terminal), scope: "all" },
       });
       state.cleanup = () => {
         observer.disconnect();

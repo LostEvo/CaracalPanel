@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   ArrowDownToLineIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  CopyIcon,
   SearchIcon,
   SendHorizontalIcon,
 } from "lucide-react";
@@ -30,7 +31,12 @@ import { diagnoseConsoleConnection } from "@/lib/console-diagnosis";
 import type { ServerStateResponse } from "@/lib/server-state";
 import { LiveStats, type ServerLimits } from "./live-stats";
 import { LiveStatus } from "./live-status";
-import { ServerTerminal, TerminalSink, type TerminalSearch } from "./server-terminal";
+import {
+  copyToClipboard,
+  ServerTerminal,
+  TerminalSink,
+  type TerminalSearch,
+} from "./server-terminal";
 
 const KNOWN_ERRORS = [
   "forbidden",
@@ -261,6 +267,32 @@ function TerminalSearchBar({ search }: { search: TerminalSearch | null }) {
       <Button
         variant="ghost"
         size="icon-sm"
+        aria-label={t("copy")}
+        title={t("copyHint")}
+        onClick={() => {
+          if (!search) {
+            return;
+          }
+          const { text, scope } = search.copyText();
+          if (text === "") {
+            toast.info(t("copyEmpty"));
+            return;
+          }
+          void copyToClipboard(text).then((ok) => {
+            if (ok) {
+              toast.success(scope === "selection" ? t("copiedSelection") : t("copiedAll"));
+            } else {
+              toast.error(t("copyFailed"));
+            }
+          });
+        }}
+        disabled={!search}
+      >
+        <CopyIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
         aria-label={t("scrollToBottom")}
         onClick={() => search?.scrollToBottom()}
         disabled={!search}
@@ -299,6 +331,16 @@ export function ServerLive({
   const sink = useMemo(() => new TerminalSink(), []);
   const { snapshot, send } = useConsoleSocket(shortId, sink);
   const [search, setSearch] = useState<TerminalSearch | null>(null);
+  const onCopied = useCallback(
+    (ok: boolean) => {
+      if (ok) {
+        toast.success(t("copiedSelection"));
+      } else {
+        toast.error(t("copyFailed"));
+      }
+    },
+    [t],
+  );
 
   const status = snapshot.status;
   const statusKey = status
@@ -373,7 +415,12 @@ export function ServerLive({
             </Notice>
           ) : null}
           {canReadConsole ? (
-            <ServerTerminal sink={sink} label={t("output")} onSearchReady={setSearch} />
+            <ServerTerminal
+              sink={sink}
+              label={t("output")}
+              onSearchReady={setSearch}
+              onCopied={onCopied}
+            />
           ) : (
             <Notice tone="info">{t("noReadPermission")}</Notice>
           )}

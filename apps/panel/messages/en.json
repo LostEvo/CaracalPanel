@@ -2204,7 +2204,13 @@
         "origin": "Cause: The daemon only accepts consoles from the panel at its configured panel_url, but this page runs at {origin}. Set panel_url to {origin} in /etc/gsp/config.yml (or download the configuration again under Admin → Nodes → Configuration) and restart the daemon.",
         "websocket": "Cause: The node at {base} is reachable and allows this page, but WebSocket connections don't get through. The reverse proxy must forward WebSockets (Apache: “upgrade=websocket” in ProxyPass and the proxy_wstunnel module; nginx: Upgrade headers).",
         "adminHint": "This check ran in your browser. Admins find the steps in docs/BETRIEB.md under “Fehlersuche”."
-      }
+      },
+      "copy": "Copy",
+      "copyHint": "Copy the selected text, or the whole output if nothing is selected. Ctrl+C also works in the window (Ctrl+A selects everything).",
+      "copiedSelection": "Selection copied",
+      "copiedAll": "Whole output copied",
+      "copyEmpty": "No output to copy yet",
+      "copyFailed": "Copying failed. The browser denied access to the clipboard."
     },
     "history": {
       "title": "History",

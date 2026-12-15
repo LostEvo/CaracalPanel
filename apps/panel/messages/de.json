@@ -2204,7 +2204,13 @@
         "origin": "Ursache: Der Daemon lässt Konsolen nur vom Panel unter seiner eingestellten panel_url zu, diese Seite läuft aber unter {origin}. Trag {origin} als panel_url in /etc/gsp/config.yml ein (bzw. lade die Konfiguration unter Admin → Nodes → Konfiguration neu herunter) und starte den Daemon neu.",
         "websocket": "Ursache: Die Node unter {base} ist erreichbar und erlaubt diese Seite, aber WebSocket-Verbindungen kommen nicht durch. Der Reverse-Proxy muss WebSockets weiterleiten (Apache: „upgrade=websocket“ im ProxyPass und Modul proxy_wstunnel; nginx: Upgrade-Header).",
         "adminHint": "Diese Prüfung lief in deinem Browser. Admins finden die Schritte in docs/BETRIEB.md unter „Fehlersuche“."
-      }
+      },
+      "copy": "Kopieren",
+      "copyHint": "Markierten Text kopieren, ohne Markierung die ganze Ausgabe. Im Fenster geht auch Strg+C (Strg+A markiert alles).",
+      "copiedSelection": "Markierung kopiert",
+      "copiedAll": "Ganze Ausgabe kopiert",
+      "copyEmpty": "Noch keine Ausgabe zum Kopieren",
+      "copyFailed": "Kopieren hat nicht geklappt. Der Browser hat den Zugriff auf die Zwischenablage verweigert."
     },
     "history": {
       "title": "Verlauf",
