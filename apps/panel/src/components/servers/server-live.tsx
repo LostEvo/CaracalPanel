@@ -31,12 +31,7 @@ import { diagnoseConsoleConnection } from "@/lib/console-diagnosis";
 import type { ServerStateResponse } from "@/lib/server-state";
 import { LiveStats, type ServerLimits } from "./live-stats";
 import { LiveStatus } from "./live-status";
-import {
-  copyToClipboard,
-  ServerTerminal,
-  TerminalSink,
-  type TerminalSearch,
-} from "./server-terminal";
+import { copyToClipboard, ServerTerminal, TerminalSink, type TerminalSearch } from "./server-terminal";
 
 const KNOWN_ERRORS = [
   "forbidden",
@@ -415,12 +410,7 @@ export function ServerLive({
             </Notice>
           ) : null}
           {canReadConsole ? (
-            <ServerTerminal
-              sink={sink}
-              label={t("output")}
-              onSearchReady={setSearch}
-              onCopied={onCopied}
-            />
+            <ServerTerminal sink={sink} label={t("output")} onSearchReady={setSearch} onCopied={onCopied} />
           ) : (
             <Notice tone="info">{t("noReadPermission")}</Notice>
           )}
