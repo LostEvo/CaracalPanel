@@ -25,7 +25,8 @@
     "account": "Account",
     "security": "Security",
     "logout": "Sign out",
-    "delete": "Delete"
+    "delete": "Delete",
+    "checkFields": "Please check the fields marked in red."
   },
   "nav": {
     "label": "Main navigation",
@@ -1468,7 +1469,7 @@
         "name": "Name",
         "description": "Description",
         "owner": "Owner",
-        "ownerHint": "Username or email address",
+        "ownerHint": "User who owns the server. Search by name or email.",
         "externalId": "External ID",
         "externalIdHint": "Optional, e.g. for a billing system. Must be unique.",
         "placement": "Node and ports",
@@ -1477,7 +1478,7 @@
         "nodeMaintenance": "{name} (maintenance)",
         "allocation": "Primary allocation",
         "allocationHint": "Players reach the server at this address.",
-        "noAllocations": "This node has no free allocations.",
+        "noAllocations": "This node has no free allocations. Add some under Nodes → Allocations or choose another node.",
         "additionalAllocations": "Additional allocations",
         "additionalAllocationsHint": "Extra ports, e.g. for RCON or query.",
         "chooseNode": "Choose node",
@@ -1518,7 +1519,10 @@
         "noVariables": "This egg has no variables.",
         "envHint": "{env} · Rules: {rules}",
         "create": "Create server",
-        "save": "Save"
+        "save": "Save",
+        "chooseOwner": "Choose owner",
+        "searchOwner": "Search name or email",
+        "noOwnerMatch": "No user found"
       },
       "overview": {
         "details": "Details",

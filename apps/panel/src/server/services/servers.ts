@@ -211,6 +211,17 @@ export async function getServerDetail(id: string) {
 export type ServerDetail = NonNullable<Awaited<ReturnType<typeof getServerDetail>>>;
 
 /** Optionen für das Anlegen: Nutzer, Nodes mit freien Allocations, Eggs mit Variablen. */
+/** Nutzer für die Auswahl des Besitzers (Admin-Formulare), nach Benutzername sortiert. */
+export async function listOwnerOptions(): Promise<
+  { username: string; email: string; displayName: string | null }[]
+> {
+  return db().user.findMany({
+    orderBy: { username: "asc" },
+    select: { username: true, email: true, displayName: true },
+    take: 5000,
+  });
+}
+
 export async function getServerFormOptions() {
   const [nodes, eggs] = await Promise.all([
     db().node.findMany({

@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/form/action-form";
 import { Field, fieldAria } from "@/components/form/field";
 import { FormStatus, fieldError } from "@/components/form/form-status";
 import { SubmitButton } from "@/components/form/submit-button";
+import { OwnerSelect, type OwnerOption } from "@/components/servers/owner-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { idleState } from "@/lib/action-state";
@@ -14,8 +15,10 @@ import { FormSection } from "../../server-fields";
 
 export function DetailsForm({
   values,
+  owners,
 }: {
   values: { id: string; name: string; description: string; externalId: string; owner: string };
+  owners: OwnerOption[];
 }) {
   const t = useTranslations("admin.servers.form");
   const [state, action] = useActionState(updateDetailsAction, idleState);
@@ -29,12 +32,12 @@ export function DetailsForm({
           <Input {...fieldAria("name", err("name"))} defaultValue={values.name} maxLength={191} required />
         </Field>
         <Field name="owner" label={t("owner")} hint={t("ownerHint")} error={err("owner")}>
-          <Input
-            {...fieldAria("owner", err("owner"), true)}
+          <OwnerSelect
+            name="owner"
+            options={owners}
             defaultValue={values.owner}
-            maxLength={191}
-            autoComplete="off"
-            required
+            invalid={Boolean(err("owner"))}
+            describedBy={err("owner") ? "owner-error" : "owner-hint"}
           />
         </Field>
         <Field

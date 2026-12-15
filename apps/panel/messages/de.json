@@ -25,7 +25,8 @@
     "account": "Konto",
     "security": "Sicherheit",
     "logout": "Abmelden",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "checkFields": "Bitte prüfe die rot markierten Felder."
   },
   "nav": {
     "label": "Hauptnavigation",
@@ -1468,7 +1469,7 @@
         "name": "Name",
         "description": "Beschreibung",
         "owner": "Besitzer",
-        "ownerHint": "Benutzername oder E-Mail-Adresse",
+        "ownerHint": "Nutzer, dem der Server gehört. Suche nach Name oder E-Mail.",
         "externalId": "Externe ID",
         "externalIdHint": "Optional, z. B. für ein Abrechnungssystem. Muss eindeutig sein.",
         "placement": "Node und Ports",
@@ -1477,7 +1478,7 @@
         "nodeMaintenance": "{name} (Wartung)",
         "allocation": "Haupt-Allocation",
         "allocationHint": "Unter dieser Adresse erreichen Spieler den Server.",
-        "noAllocations": "Diese Node hat keine freien Allocations.",
+        "noAllocations": "Diese Node hat keine freien Allocations. Lege unter Nodes → Allocations welche an oder wähle eine andere Node.",
         "additionalAllocations": "Weitere Allocations",
         "additionalAllocationsHint": "Zusätzliche Ports, z. B. für RCON oder Query.",
         "chooseNode": "Node wählen",
@@ -1518,7 +1519,10 @@
         "noVariables": "Dieses Egg hat keine Variablen.",
         "envHint": "{env} · Regeln: {rules}",
         "create": "Server anlegen",
-        "save": "Speichern"
+        "save": "Speichern",
+        "chooseOwner": "Besitzer wählen",
+        "searchOwner": "Name oder E-Mail suchen",
+        "noOwnerMatch": "Kein Nutzer gefunden"
       },
       "overview": {
         "details": "Details",

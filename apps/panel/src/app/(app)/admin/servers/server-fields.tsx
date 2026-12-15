@@ -155,7 +155,22 @@ export function AllocationFields({
   const t = useTranslations("admin.servers.form");
   const [primary, setPrimary] = useState(primaryId);
   if (allocations.length === 0) {
-    return <p className="text-sm text-fg-muted sm:col-span-2">{t("noAllocations")}</p>;
+    // Rot und als leeres Pflichtfeld: Absenden zeigt, dass hier etwas fehlt.
+    return (
+      <Field name="allocationId" label={t("allocation")} error={t("noAllocations")} className="sm:col-span-2">
+        <input
+          id="allocationId"
+          name="allocationId"
+          value=""
+          onChange={() => undefined}
+          required
+          tabIndex={-1}
+          aria-invalid
+          aria-describedby="allocationId-error"
+          className="sr-only"
+        />
+      </Field>
+    );
   }
   const others = allocations.filter((allocation) => allocation.id !== primary);
   return (

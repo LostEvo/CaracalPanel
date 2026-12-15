@@ -164,3 +164,12 @@
     @apply font-mono text-sm tabular-nums;
   }
 }
+
+/* Nach einem Absende-Versuch mit fehlenden Pflichtfeldern (ActionForm setzt data-attempted): ungültige Felder rot.
+   Außerhalb der Layer, damit es die Rahmenfarbe der Utilities überschreibt. */
+form[data-attempted] :is(input, textarea):invalid,
+form[data-attempted] [data-slot="select-trigger"]:has(~ select:invalid),
+form[data-attempted] [data-slot="owner-select"]:has(input:invalid) [data-slot="select-trigger"] {
+  border-color: color-mix(in oklab, var(--color-negative) 70%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-negative) 20%, transparent);
+}

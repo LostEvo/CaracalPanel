@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAdminPermission } from "@/server/auth/guards";
-import { eggImages, getServerFormOptions } from "@/server/services/servers";
+import { eggImages, getServerFormOptions, listOwnerOptions } from "@/server/services/servers";
 import { CreateServerForm } from "./create-server-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NewServerPage() {
   await requireAdminPermission("servers.create");
-  const [t, options] = await Promise.all([getTranslations("admin.servers"), getServerFormOptions()]);
+  const [t, options, owners] = await Promise.all([
+    getTranslations("admin.servers"),
+    getServerFormOptions(),
+    listOwnerOptions(),
+  ]);
   const ready = options.nodes.some((node) => node.allocations.length > 0) && options.eggs.length > 0;
   return (
     <>
@@ -35,6 +39,7 @@ export default async function NewServerPage() {
       />
       {ready ? (
         <CreateServerForm
+          owners={owners}
           nodes={options.nodes.map((node) => ({
             id: node.id,
             name: node.name,

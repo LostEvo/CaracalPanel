@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/form/action-form";
 import { Field, fieldAria } from "@/components/form/field";
 import { FormStatus, fieldError } from "@/components/form/form-status";
 import { SubmitButton } from "@/components/form/submit-button";
+import { OwnerSelect, type OwnerOption } from "@/components/servers/owner-select";
 import { VariableFields } from "@/components/servers/variable-fields";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -44,7 +45,15 @@ export interface CreateFormEgg {
   }[];
 }
 
-export function CreateServerForm({ nodes, eggs }: { nodes: CreateFormNode[]; eggs: CreateFormEgg[] }) {
+export function CreateServerForm({
+  nodes,
+  eggs,
+  owners,
+}: {
+  nodes: CreateFormNode[];
+  eggs: CreateFormEgg[];
+  owners: OwnerOption[];
+}) {
   const t = useTranslations("admin.servers.form");
   const [state, action] = useActionState(createServerAction, idleState);
   const err = (name: string) => fieldError(state, name);
@@ -61,7 +70,12 @@ export function CreateServerForm({ nodes, eggs }: { nodes: CreateFormNode[]; egg
           <Input {...fieldAria("name", err("name"))} maxLength={191} required />
         </Field>
         <Field name="owner" label={t("owner")} hint={t("ownerHint")} error={err("owner")}>
-          <Input {...fieldAria("owner", err("owner"), true)} maxLength={191} autoComplete="off" required />
+          <OwnerSelect
+            name="owner"
+            options={owners}
+            invalid={Boolean(err("owner"))}
+            describedBy={err("owner") ? "owner-error" : "owner-hint"}
+          />
         </Field>
         <Field
           name="description"
@@ -166,7 +180,7 @@ export function CreateServerForm({ nodes, eggs }: { nodes: CreateFormNode[]; egg
       ) : null}
 
       <div>
-        <SubmitButton disabled={!node || node.allocations.length === 0 || !egg}>{t("create")}</SubmitButton>
+        <SubmitButton>{t("create")}</SubmitButton>
       </div>
     </ActionForm>
   );

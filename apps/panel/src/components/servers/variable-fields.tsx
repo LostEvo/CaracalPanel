@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { variableChoices } from "@gsp/shared";
+import { parseRules, variableChoices } from "@gsp/shared";
 import { Field, fieldAria } from "@/components/form/field";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,8 @@ export function VariableFields({
       {variables.map((variable) => {
         const name = variableFieldName(variable.envName);
         const error = errors(name);
+        const required =
+          variable.editable && parseRules(variable.rules).some((rule) => rule.name === "required");
         const choices = variable.editable ? variableChoices(variable.rules, variable.value) : null;
         const hint = showRules
           ? ta("envHint", { env: variable.envName, rules: variable.rules || "–" })
@@ -74,6 +76,7 @@ export function VariableFields({
                 {...fieldAria(name, error, hint !== undefined)}
                 defaultValue={variable.value}
                 readOnly={!variable.editable}
+                required={required}
                 maxLength={4096}
                 autoComplete="off"
                 spellCheck={false}
