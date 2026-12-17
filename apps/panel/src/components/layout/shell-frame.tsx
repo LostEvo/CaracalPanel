@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
+import { SidebarCollapsedContext } from "./sidebar-context";
 import { SidebarNav } from "./sidebar-nav";
 import { SIDEBAR_COOKIE } from "./sidebar-state";
 import { UserMenu, type ShellUser } from "./user-menu";
@@ -28,6 +30,7 @@ export function ShellFrame({
   initialCollapsed,
   visibleItemIds,
   version,
+  serverNav,
   children,
 }: {
   branding: ShellBranding;
@@ -35,11 +38,19 @@ export function ShellFrame({
   initialCollapsed: boolean;
   visibleItemIds: readonly string[];
   version: string;
+  /** Umschalter und Bereiche des geöffneten Servers (leer außerhalb von Server-Seiten) */
+  serverNav?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations("common");
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  // Das Menü gilt nur für den Pfad, auf dem es geöffnet wurde: jede Navigation schließt es
+  const [mobileOpenAt, setMobileOpenAt] = useState<string | null>(null);
+  const mobileOpen = mobileOpenAt === pathname;
+  const setMobileOpen = (open: boolean) => {
+    setMobileOpenAt(open ? pathname : null);
+  };
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -64,7 +75,10 @@ export function ShellFrame({
           subtitle={subtitle}
           collapsed={collapsed}
         />
-        <SidebarNav collapsed={collapsed} visibleItemIds={visibleItemIds} />
+        <div className="flex-1 overflow-y-auto">
+          <SidebarCollapsedContext value={collapsed}>{serverNav}</SidebarCollapsedContext>
+          <SidebarNav collapsed={collapsed} visibleItemIds={visibleItemIds} />
+        </div>
         <div className={cn("flex items-center gap-1 border-t border-line p-2", collapsed && "flex-col")}>
           <UserMenu user={user} collapsed={collapsed} />
           <div className={cn("flex items-center gap-0.5", collapsed && "flex-col")}>
@@ -102,13 +116,16 @@ export function ShellFrame({
             <SheetTitle className="sr-only">{t("navigation")}</SheetTitle>
             <SheetDescription className="sr-only">{branding.panelName}</SheetDescription>
             <Brand name={branding.panelName} logoUrl={branding.logoUrl} subtitle={subtitle} />
-            <SidebarNav
-              collapsed={false}
-              visibleItemIds={visibleItemIds}
-              onNavigate={() => {
-                setMobileOpen(false);
-              }}
-            />
+            <div className="flex-1 overflow-y-auto">
+              <SidebarCollapsedContext value={false}>{serverNav}</SidebarCollapsedContext>
+              <SidebarNav
+                collapsed={false}
+                visibleItemIds={visibleItemIds}
+                onNavigate={() => {
+                  setMobileOpen(false);
+                }}
+              />
+            </div>
             <div className="flex items-center gap-1 border-t border-line p-2">
               <UserMenu user={user} collapsed={false} />
               <LocaleSwitcher />

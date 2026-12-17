@@ -328,7 +328,10 @@ test.describe("Import aus Pelican", () => {
     try {
       const name = unique("srv-discord-");
       await page.goto(`/servers/${shortId}`);
-      await page.getByRole("main").getByRole("link", { name: "Benachrichtigungen" }).click();
+      await page
+        .getByRole("navigation", { name: /^Bereiche von/ })
+        .getByRole("link", { name: "Benachrichtigungen" })
+        .click();
       await page.waitForURL(new RegExp(`/servers/${shortId}/notifications$`));
       await expect(page.getByText("0 von 5 Discord-Webhooks.", { exact: false })).toBeVisible();
       await page.getByRole("link", { name: "Webhook hinzufügen" }).first().click();
@@ -369,7 +372,10 @@ test.describe("Import aus Pelican", () => {
     const { page, close } = await adminPage(browser);
     try {
       await page.goto(`/servers/${shortId}`);
-      await page.getByRole("main").getByRole("link", { name: "GitHub" }).click();
+      await page
+        .getByRole("navigation", { name: /^Bereiche von/ })
+        .getByRole("link", { name: "GitHub" })
+        .click();
       await page.waitForURL(new RegExp(`/servers/${shortId}/github$`));
       await expect(page.getByText("0 von 10 Repositories.", { exact: false })).toBeVisible();
       await expect(page.getByText("Kein Repository verbunden")).toBeVisible();

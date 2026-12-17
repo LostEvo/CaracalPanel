@@ -6,7 +6,15 @@ import { visibleNavItemIds } from "./nav-config";
 import { ShellFrame } from "./shell-frame";
 import { SIDEBAR_COOKIE, isSidebarCollapsed } from "./sidebar-state";
 
-export async function AppShell({ current, children }: { current: CurrentSession; children: ReactNode }) {
+export async function AppShell({
+  current,
+  serverNav,
+  children,
+}: {
+  current: CurrentSession;
+  serverNav?: ReactNode;
+  children: ReactNode;
+}) {
   const [cookieStore, general] = await Promise.all([cookies(), getSettings("general")]);
   return (
     <ShellFrame
@@ -19,6 +27,7 @@ export async function AppShell({ current, children }: { current: CurrentSession;
       initialCollapsed={isSidebarCollapsed(cookieStore.get(SIDEBAR_COOKIE)?.value)}
       visibleItemIds={visibleNavItemIds(current.adminPermissions)}
       version={process.env.NEXT_PUBLIC_APP_VERSION ?? "0.0.0"}
+      serverNav={serverNav}
     >
       {children}
     </ShellFrame>

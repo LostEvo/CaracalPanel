@@ -21,7 +21,7 @@ export function SidebarNav({
   const visible = new Set(visibleItemIds);
 
   return (
-    <nav className="flex-1 overflow-y-auto px-2.5 py-1.5" aria-label={t("label")}>
+    <nav className="px-2.5 py-1.5" aria-label={t("label")}>
       {NAV_SECTIONS.map((section) => {
         const items = section.items.filter((item) => visible.has(item.id));
         if (items.length === 0) {

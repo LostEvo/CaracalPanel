@@ -2965,7 +2965,15 @@
     },
     "setupTitle": "No node set up yet",
     "setupDescription": "Game servers run on nodes. Set up the first node, then you can create servers.",
-    "setupAction": "Set up the first node"
+    "setupAction": "Set up the first node",
+    "switcher": {
+      "label": "Switch server",
+      "sectionLabel": "Sections of {name}",
+      "search": "Search servers …",
+      "noMatch": "No server found",
+      "shortcut": "Ctrl K",
+      "allServers": "Show all servers"
+    }
   },
   "activity": {
     "title": "Activity",

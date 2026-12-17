@@ -2965,7 +2965,15 @@
     },
     "setupTitle": "Noch keine Node eingerichtet",
     "setupDescription": "Game-Server laufen auf Nodes. Richte die erste Node ein, danach kannst du Server anlegen.",
-    "setupAction": "Erste Node einrichten"
+    "setupAction": "Erste Node einrichten",
+    "switcher": {
+      "label": "Server wechseln",
+      "sectionLabel": "Bereiche von {name}",
+      "search": "Server suchen …",
+      "noMatch": "Kein Server gefunden",
+      "shortcut": "Strg K",
+      "allServers": "Alle Server anzeigen"
+    }
   },
   "activity": {
     "title": "Aktivität",
