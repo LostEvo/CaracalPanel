@@ -16,7 +16,7 @@ export default async function ServerLayout({
 }) {
   const { shortId } = await params;
   const access = await requireServerAccess(shortId);
-  const t = await getTranslations("servers");
+  const [t, tDashboard] = await Promise.all([getTranslations("servers"), getTranslations("dashboard")]);
   return (
     <>
       <PageHeader
@@ -24,8 +24,8 @@ export default async function ServerLayout({
         description={<span className="data text-fg-muted">{access.server.shortId}</span>}
         breadcrumbs={
           <>
-            <Link href="/servers" className="hover:text-fg">
-              {t("title")}
+            <Link href="/" className="hover:text-fg">
+              {tDashboard("title")}
             </Link>
             <ChevronRightIcon className="size-3.5" aria-hidden />
             <span className="text-fg-muted">{access.server.name}</span>

@@ -10,19 +10,18 @@ import {
   EggIcon,
   HistoryIcon,
   ImportIcon,
+  HouseIcon,
   MailPlusIcon,
   MapPinIcon,
   ServerIcon,
   SettingsIcon,
   ShieldCheckIcon,
-  UserRoundIcon,
   UsersIcon,
 } from "lucide-react";
 import type { AdminPermission } from "@gsp/shared";
 
 export type NavLabelKey =
-  | "servers"
-  | "account"
+  | "dashboard"
   | "status"
   | "adminServers"
   | "nodes"
@@ -53,23 +52,27 @@ export interface NavItem {
 
 export interface NavSection {
   id: string;
-  labelKey: "account" | "admin";
+  /** Überschrift unter "nav.sections"; ohne Angabe steht die Rubrik ohne Überschrift ganz oben */
+  labelKey?: "admin";
+  /** Rubrik lässt sich ein- und ausklappen (Zustand im Cookie) */
+  collapsible?: boolean;
   items: NavItem[];
 }
 
-/** Navigation der Seitenleiste. Sichtbarkeit wird serverseitig über `visibleNavItemIds` bestimmt. */
+/**
+ * Navigation der Seitenleiste: oben das Dashboard, darunter (aus dem Slot @sidebar) der Server-Bereich, dann
+ * die Administration. Sichtbarkeit wird serverseitig über `visibleNavItemIds` bestimmt; das Konto erreicht man
+ * über das Benutzermenü unten.
+ */
 export const NAV_SECTIONS: NavSection[] = [
   {
-    id: "account",
-    labelKey: "account",
-    items: [
-      { id: "servers", href: "/servers", labelKey: "servers", icon: BoxesIcon, match: "prefix" },
-      { id: "account", href: "/account", labelKey: "account", icon: UserRoundIcon, match: "prefix" },
-    ],
+    id: "main",
+    items: [{ id: "dashboard", href: "/", labelKey: "dashboard", icon: HouseIcon, match: "exact" }],
   },
   {
     id: "admin",
     labelKey: "admin",
+    collapsible: true,
     items: [
       {
         id: "admin.status",

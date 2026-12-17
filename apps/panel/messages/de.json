@@ -31,12 +31,11 @@
   "nav": {
     "label": "Hauptnavigation",
     "sections": {
-      "admin": "Administration",
-      "account": "Persönlich"
+      "admin": "Administration"
     },
     "items": {
+      "dashboard": "Dashboard",
       "status": "Systemstatus",
-      "account": "Mein Konto",
       "users": "Nutzer",
       "roles": "Admin-Rollen",
       "invites": "Einladungen",
@@ -46,7 +45,6 @@
       "databaseHosts": "Datenbank-Hosts",
       "locations": "Standorte",
       "eggs": "Eggs",
-      "servers": "Meine Server",
       "adminServers": "Server",
       "activity": "Aktivität",
       "import": "Import",
@@ -1985,9 +1983,6 @@
   },
   "servers": {
     "title": "Meine Server",
-    "description": "Server, die dir gehören oder für die du freigeschaltet bist.",
-    "empty": "Noch keine Server",
-    "emptyDescription": "Sobald dir ein Admin einen Server anlegt oder freigibt, erscheint er hier.",
     "address": "Adresse",
     "egg": "Spiel",
     "node": "Node",
@@ -2963,16 +2958,14 @@
       "sourceHint": "Optional. Nur dieser Ordner wird übernommen, z. B. /gmod-server-files. Sein Inhalt landet direkt im Zielordner.",
       "fromSource": "aus {source} →"
     },
-    "setupTitle": "Noch keine Node eingerichtet",
-    "setupDescription": "Game-Server laufen auf Nodes. Richte die erste Node ein, danach kannst du Server anlegen.",
-    "setupAction": "Erste Node einrichten",
     "switcher": {
       "label": "Server wechseln",
       "sectionLabel": "Bereiche von {name}",
       "search": "Server suchen …",
       "noMatch": "Kein Server gefunden",
       "shortcut": "Strg K",
-      "allServers": "Alle Server anzeigen"
+      "allServers": "Zur Übersicht",
+      "section": "Server"
     }
   },
   "activity": {
@@ -3350,5 +3343,27 @@
         "location": "Die Node konnte nicht angelegt werden."
       }
     }
+  },
+  "dashboard": {
+    "title": "Übersicht",
+    "greeting": "Hallo {name}",
+    "description": "Deine Server auf einen Blick.",
+    "loading": "Lädt …",
+    "empty": "Noch keine Server",
+    "emptyDescription": "Sobald dir ein Admin einen Server anlegt oder freigibt, erscheint er hier.",
+    "setupTitle": "Noch keine Node eingerichtet",
+    "setupDescription": "Game-Server laufen auf Nodes. Richte die erste Node ein, danach kannst du Server anlegen.",
+    "setupAction": "Erste Node einrichten",
+    "nodes": "Nodes",
+    "nodesOnline": "{online} von {total} online",
+    "stats": {
+      "servers": "Server",
+      "running": "Laufen",
+      "stopped": "Gestoppt",
+      "problems": "Probleme",
+      "problemsHint": "Nicht erreichbar, gesperrt oder Installation fehlgeschlagen"
+    },
+    "allNodes": "Alle anzeigen",
+    "descriptionAdmin": "Alle Server des Panels auf einen Blick."
   }
 }

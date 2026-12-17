@@ -134,7 +134,7 @@ test.describe("Konto", () => {
     await page.getByRole("button", { name: "Recovery-Code verwenden" }).click();
     await page.fill("#code", codes[0] ?? "");
     await page.click("button[type=submit]");
-    await expect(page).toHaveURL(/\/servers$/);
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
 
     await page.goto("/account/activity");
     await expect(page.getByText("Zwei-Faktor-Anmeldung aktiviert")).toBeVisible();

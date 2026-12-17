@@ -3,10 +3,9 @@ import { isNavItemActive, NAV_SECTIONS, visibleNavItemIds } from "./nav-config";
 
 describe("Navigation", () => {
   it("zeigt Admin-Einträge nur mit Recht", () => {
-    expect(visibleNavItemIds([])).toEqual(["servers", "account"]);
+    expect(visibleNavItemIds([])).toEqual(["dashboard"]);
     expect(visibleNavItemIds(["users.read", "overview.read"])).toEqual([
-      "servers",
-      "account",
+      "dashboard",
       "admin.status",
       "admin.users",
     ]);
@@ -19,5 +18,7 @@ describe("Navigation", () => {
       expect(isNavItemActive(users, "/admin/users/abc")).toBe(true);
       expect(isNavItemActive(users, "/admin/usersx")).toBe(false);
     }
+    const dashboard = NAV_SECTIONS[0]?.items[0];
+    expect(dashboard && isNavItemActive(dashboard, "/servers/abc")).toBe(false);
   });
 });

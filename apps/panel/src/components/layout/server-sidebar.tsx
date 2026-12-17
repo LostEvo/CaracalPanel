@@ -30,6 +30,7 @@ import { isTransitional, stateTone, type DisplayState, type ServerStateResponse 
 import { activeServerTab, serverTabHref, type ServerTabId } from "@/lib/server-tabs";
 import type { SwitcherServer } from "@/server/services/server-switcher";
 import { useSidebarCollapsed } from "./sidebar-context";
+import { LAST_SERVER_COOKIE } from "./sidebar-state";
 
 const TAB_ICONS: Record<ServerTabId, LucideIcon> = {
   overview: LayoutDashboardIcon,
@@ -50,8 +51,9 @@ const TAB_ICONS: Record<ServerTabId, LucideIcon> = {
 const STATE_LIMIT = 40;
 
 /**
- * Navigation des geöffneten Servers in der Seitenleiste: oben der Umschalter (Strg/Cmd+K), darunter die
- * Bereiche. Beim Wechseln bleibt der Bereich erhalten, sofern der Nutzer ihn auf dem Ziel sieht.
+ * Server-Bereich der Seitenleiste: oben der Umschalter (Strg/Cmd+K), darunter die Bereiche des geöffneten oder
+ * zuletzt geöffneten Servers. Beim Wechseln bleibt der Bereich erhalten, sofern der Nutzer ihn auf dem Ziel
+ * sieht; außerhalb von Server-Seiten führt der Wechsel zur Übersicht des Servers.
  */
 export function ServerSidebar({
   current,
@@ -66,9 +68,24 @@ export function ServerSidebar({
   const collapsed = useSidebarCollapsed();
   const pathname = usePathname();
   const active = activeServerTab(pathname, current.shortId);
+  const onServerPage = active !== null;
+
+  // Merkt sich den geöffneten Server, damit andere Seiten dieselbe Seitenleiste zeigen
+  useEffect(() => {
+    if (onServerPage) {
+      document.cookie = `${LAST_SERVER_COOKIE}=${current.shortId}; path=/; max-age=31536000; samesite=lax`;
+    }
+  }, [onServerPage, current.shortId]);
 
   return (
-    <div className="px-2.5 pt-1.5">
+    <div className="mb-2">
+      {collapsed ? (
+        <div className="mx-2.5 my-3 h-px bg-line" aria-hidden />
+      ) : (
+        <p className="px-2.5 pt-3.5 pb-1.5 text-2xs font-semibold tracking-[0.06em] text-fg-faint uppercase">
+          {t("switcher.section")}
+        </p>
+      )}
       <ServerSwitcher current={current} servers={servers} activeTab={active} collapsed={collapsed} />
       <nav aria-label={t("switcher.sectionLabel", { name: current.name })} className="mt-1.5">
         <ul className="space-y-0.5">
@@ -111,8 +128,6 @@ export function ServerSidebar({
           })}
         </ul>
       </nav>
-      {/* Eingeklappt trennt schon die folgende Rubrik mit einer Linie */}
-      {collapsed ? null : <div className="mx-2.5 mt-3 h-px bg-line" aria-hidden />}
     </div>
   );
 }
@@ -357,7 +372,7 @@ function ServerSwitcher({
           </ul>
           <div className="border-t border-line p-1">
             <Link
-              href="/servers"
+              href="/"
               onClick={() => {
                 setOpen(false);
               }}

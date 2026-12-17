@@ -80,8 +80,8 @@ export async function removeSubuserAction(_state: ActionState, formData: FormDat
     return errorState(result.error);
   }
   if (leaving) {
-    revalidatePath("/servers", "layout");
-    redirect("/servers");
+    revalidatePath("/", "layout");
+    redirect("/");
   }
   revalidatePath(`/servers/${shortId}/users` as Route, "layout");
   redirect(`/servers/${shortId}/users` as Route);

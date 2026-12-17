@@ -1,7 +1,9 @@
+import { ServerSidebarSlot } from "@/components/layout/server-sidebar-slot";
+
 /**
- * Fängt alle übrigen Pfade ab: Ohne diese Seite behielte der Slot bei Navigation im Browser den Inhalt der
- * zuletzt besuchten Server-Seite.
+ * Alle übrigen Seiten (Konto, Administration …) zeigen den zuletzt geöffneten Server. Die Seite muss es geben:
+ * ohne sie behielte der Slot bei Navigation im Browser den Inhalt der vorigen Seite.
  */
-export default function SidebarEmpty() {
-  return null;
+export default function SidebarOther() {
+  return <ServerSidebarSlot />;
 }

@@ -12,7 +12,7 @@ import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
 import { SidebarCollapsedContext } from "./sidebar-context";
 import { SidebarNav } from "./sidebar-nav";
-import { SIDEBAR_COOKIE } from "./sidebar-state";
+import { ADMIN_NAV_COOKIE, SIDEBAR_COOKIE } from "./sidebar-state";
 import { UserMenu, type ShellUser } from "./user-menu";
 
 export interface ShellBranding {
@@ -28,6 +28,7 @@ export function ShellFrame({
   branding,
   user,
   initialCollapsed,
+  initialAdminOpen,
   visibleItemIds,
   version,
   serverNav,
@@ -36,6 +37,7 @@ export function ShellFrame({
   branding: ShellBranding;
   user: ShellUser;
   initialCollapsed: boolean;
+  initialAdminOpen: boolean;
   visibleItemIds: readonly string[];
   version: string;
   /** Umschalter und Bereiche des geöffneten Servers (leer außerhalb von Server-Seiten) */
@@ -44,6 +46,7 @@ export function ShellFrame({
 }) {
   const t = useTranslations("common");
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [adminOpen, setAdminOpen] = useState(initialAdminOpen);
   const pathname = usePathname();
   // Das Menü gilt nur für den Pfad, auf dem es geöffnet wurde: jede Navigation schließt es
   const [mobileOpenAt, setMobileOpenAt] = useState<string | null>(null);
@@ -56,6 +59,12 @@ export function ShellFrame({
     const next = !collapsed;
     setCollapsed(next);
     document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
+  }
+
+  function toggleAdmin() {
+    const next = !adminOpen;
+    setAdminOpen(next);
+    document.cookie = `${ADMIN_NAV_COOKIE}=${next ? "expanded" : "collapsed"}; path=/; max-age=31536000; samesite=lax`;
   }
 
   const subtitle = t("panelSubtitle");
@@ -76,8 +85,15 @@ export function ShellFrame({
           collapsed={collapsed}
         />
         <div className="flex-1 overflow-y-auto">
-          <SidebarCollapsedContext value={collapsed}>{serverNav}</SidebarCollapsedContext>
-          <SidebarNav collapsed={collapsed} visibleItemIds={visibleItemIds} />
+          <SidebarCollapsedContext value={collapsed}>
+            <SidebarNav
+              collapsed={collapsed}
+              visibleItemIds={visibleItemIds}
+              serverNav={serverNav}
+              adminOpen={adminOpen}
+              onToggleAdmin={toggleAdmin}
+            />
+          </SidebarCollapsedContext>
         </div>
         <div className={cn("flex items-center gap-1 border-t border-line p-2", collapsed && "flex-col")}>
           <UserMenu user={user} collapsed={collapsed} />
@@ -117,14 +133,18 @@ export function ShellFrame({
             <SheetDescription className="sr-only">{branding.panelName}</SheetDescription>
             <Brand name={branding.panelName} logoUrl={branding.logoUrl} subtitle={subtitle} />
             <div className="flex-1 overflow-y-auto">
-              <SidebarCollapsedContext value={false}>{serverNav}</SidebarCollapsedContext>
-              <SidebarNav
-                collapsed={false}
-                visibleItemIds={visibleItemIds}
-                onNavigate={() => {
-                  setMobileOpen(false);
-                }}
-              />
+              <SidebarCollapsedContext value={false}>
+                <SidebarNav
+                  collapsed={false}
+                  visibleItemIds={visibleItemIds}
+                  serverNav={serverNav}
+                  adminOpen={adminOpen}
+                  onToggleAdmin={toggleAdmin}
+                  onNavigate={() => {
+                    setMobileOpen(false);
+                  }}
+                />
+              </SidebarCollapsedContext>
             </div>
             <div className="flex items-center gap-1 border-t border-line p-2">
               <UserMenu user={user} collapsed={false} />

@@ -476,7 +476,7 @@ test.describe("Import aus Pelican", () => {
       await member.getByRole("link", { name: username }).click();
       await member.getByRole("button", { name: "Server verlassen" }).click();
       await member.getByRole("alertdialog").getByRole("button", { name: "Server verlassen" }).click();
-      await member.waitForURL(/\/servers$/);
+      await member.waitForURL((url) => url.pathname === "/");
       await member.goto(`/servers/${shortId}`);
       await expect(member.getByText("Seite nicht gefunden")).toBeVisible();
     } finally {

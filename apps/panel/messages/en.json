@@ -31,12 +31,11 @@
   "nav": {
     "label": "Main navigation",
     "sections": {
-      "admin": "Administration",
-      "account": "Personal"
+      "admin": "Administration"
     },
     "items": {
+      "dashboard": "Dashboard",
       "status": "System status",
-      "account": "My account",
       "users": "Users",
       "roles": "Admin roles",
       "invites": "Invites",
@@ -46,7 +45,6 @@
       "databaseHosts": "Database hosts",
       "locations": "Locations",
       "eggs": "Eggs",
-      "servers": "My servers",
       "adminServers": "Servers",
       "activity": "Activity",
       "import": "Import",
@@ -1985,9 +1983,6 @@
   },
   "servers": {
     "title": "My servers",
-    "description": "Servers you own or have been given access to.",
-    "empty": "No servers yet",
-    "emptyDescription": "Once an admin creates or shares a server with you, it shows up here.",
     "address": "Address",
     "egg": "Game",
     "node": "Node",
@@ -2963,16 +2958,14 @@
       "sourceHint": "Optional. Only this folder is copied, e.g. /gmod-server-files. Its contents go straight into the target folder.",
       "fromSource": "from {source} →"
     },
-    "setupTitle": "No node set up yet",
-    "setupDescription": "Game servers run on nodes. Set up the first node, then you can create servers.",
-    "setupAction": "Set up the first node",
     "switcher": {
       "label": "Switch server",
       "sectionLabel": "Sections of {name}",
       "search": "Search servers …",
       "noMatch": "No server found",
       "shortcut": "Ctrl K",
-      "allServers": "Show all servers"
+      "allServers": "Back to overview",
+      "section": "Server"
     }
   },
   "activity": {
@@ -3350,5 +3343,27 @@
         "location": "The node could not be created."
       }
     }
+  },
+  "dashboard": {
+    "title": "Overview",
+    "greeting": "Hello {name}",
+    "description": "Your servers at a glance.",
+    "loading": "Loading …",
+    "empty": "No servers yet",
+    "emptyDescription": "As soon as an admin creates or shares a server with you, it shows up here.",
+    "setupTitle": "No node set up yet",
+    "setupDescription": "Game servers run on nodes. Set up the first node, then you can create servers.",
+    "setupAction": "Set up first node",
+    "nodes": "Nodes",
+    "nodesOnline": "{online} of {total} online",
+    "stats": {
+      "servers": "Servers",
+      "running": "Running",
+      "stopped": "Stopped",
+      "problems": "Problems",
+      "problemsHint": "Unreachable, suspended or installation failed"
+    },
+    "allNodes": "Show all",
+    "descriptionAdmin": "All servers of the panel at a glance."
   }
 }

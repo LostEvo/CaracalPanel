@@ -51,7 +51,7 @@ test.describe("Anmeldung und Administration", () => {
     const { page, close } = await adminPage(browser);
     try {
       await createMember(page, member, username, "Mitglied-Passwort-1");
-      await expect(member).toHaveURL(/\/servers$/);
+      await expect(member).toHaveURL(/^https?:\/\/[^/]+\/$/);
       // Kein Admin-Eintrag „Aktivität“ in der Seitenleiste, aber der Konto-Reiter
       await expect(member.getByRole("link", { name: "Aktivität" })).toHaveCount(0);
       await expect(member.getByText("Administration")).toHaveCount(0);
