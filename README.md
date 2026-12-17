@@ -14,7 +14,7 @@ Betrieb auf einem eigenen Server: [`docs/BETRIEB.md`](docs/BETRIEB.md)
 Auf einem frischen Ubuntu- oder Debian-Server, dessen Domain per A-Record auf ihn zeigt:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/LostEvo/GameServerPanel/main/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/LostEvo/CaracalPanel/main/deploy/install.sh | sudo bash
 ```
 
 Der Installer fragt nach Domain und E-Mail-Adresse, installiert Docker und startet das Panel. Alles Weitere

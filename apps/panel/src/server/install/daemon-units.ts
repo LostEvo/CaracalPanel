@@ -5,7 +5,7 @@
  */
 export const DAEMON_UPDATE_PATH_UNIT = `[Unit]
 Description=Vom Panel vorbereitetes Update des Caracal-Daemons erkennen
-Documentation=https://github.com/LostEvo/GameServerPanel/blob/main/docs/UPDATES.md
+Documentation=https://github.com/LostEvo/CaracalPanel/blob/main/docs/UPDATES.md
 
 [Path]
 # Der Daemon legt die Datei an, sobald die neue Binary geladen und geprüft ist.
@@ -19,7 +19,7 @@ WantedBy=multi-user.target
 
 export const DAEMON_UPDATE_SERVICE_UNIT = `[Unit]
 Description=Update des Caracal-Daemons installieren
-Documentation=https://github.com/LostEvo/GameServerPanel/blob/main/docs/UPDATES.md
+Documentation=https://github.com/LostEvo/CaracalPanel/blob/main/docs/UPDATES.md
 After=gsp-daemon.service
 
 [Service]

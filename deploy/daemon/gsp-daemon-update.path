@@ -1,6 +1,6 @@
 [Unit]
 Description=Vom Panel vorbereitetes Update des Caracal-Daemons erkennen
-Documentation=https://github.com/LostEvo/GameServerPanel/blob/main/docs/UPDATES.md
+Documentation=https://github.com/LostEvo/CaracalPanel/blob/main/docs/UPDATES.md
 
 [Path]
 # Der Daemon legt die Datei an, sobald die neue Binary geladen und geprüft ist.

@@ -1,6 +1,6 @@
 [Unit]
 Description=Caracal: täglich nach Updates suchen
-Documentation=https://github.com/LostEvo/GameServerPanel/blob/main/docs/UPDATES.md
+Documentation=https://github.com/LostEvo/CaracalPanel/blob/main/docs/UPDATES.md
 
 [Timer]
 OnCalendar=daily

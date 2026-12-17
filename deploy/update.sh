@@ -94,10 +94,31 @@ mode() {
 
 git_() { git -C "$ROOT" -c safe.directory='*' "$@"; }
 
+# Das Repository hieß früher LostEvo/GameServerPanel; alte Angaben zeigen auf den neuen Namen
+OLD_REPO_PATTERN='^(https://|git@)github\.com[/:]lostevo/gameserverpanel(\.git)?/?$'
+
 github_repo() {
   local repo
   repo=$(env_value GSP_GITHUB_REPO)
-  printf '%s' "${repo:-lostevo/gameserverpanel}"
+  if [[ -z $repo || ${repo,,} == lostevo/gameserverpanel ]]; then
+    repo=lostevo/caracalpanel
+  fi
+  printf '%s' "$repo"
+}
+
+# Checkouts vom alten Namen holen künftig direkt vom neuen, statt sich auf GitHubs Weiterleitung zu verlassen
+migrate_origin() {
+  local url
+  # Gespeicherter Wert, nicht get-url: das wendet insteadOf-Regeln an
+  url=$(git_ config --get remote.origin.url) || return 0
+  if [[ ${url,,} =~ $OLD_REPO_PATTERN ]]; then
+    # SSH bleibt SSH, damit ein hinterlegter Deploy-Key weiter greift
+    if [[ ${BASH_REMATCH[1]} == git@ ]]; then
+      git_ remote set-url origin git@github.com:LostEvo/CaracalPanel.git
+    else
+      git_ remote set-url origin https://github.com/LostEvo/CaracalPanel.git
+    fi
+  fi
 }
 
 # Version wie im Daemon-Makefile, damit Panel und Daemon dieselbe Bezeichnung tragen
@@ -179,6 +200,7 @@ check() {
   current=$(deployed_version)
   checkout=$(current_version)
   if [[ $mode_name == git ]]; then
+    migrate_origin
     if ! git_ fetch --quiet --tags origin 2>/tmp/gsp-fetch.err; then
       error="git fetch fehlgeschlagen: $(tail -n 1 /tmp/gsp-fetch.err)"
     elif ! git_ rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then

@@ -46,7 +46,7 @@ mit schreibgeschütztem Dateisystem, ohne Linux-Capabilities und mit `no-new-pri
 1. Per SSH als Nutzer mit sudo-Rechten auf dem Server anmelden und ausführen:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/LostEvo/GameServerPanel/main/deploy/install.sh | sudo bash
+   curl -fsSL https://raw.githubusercontent.com/LostEvo/CaracalPanel/main/deploy/install.sh | sudo bash
    ```
 
    Der Installer fragt nach
@@ -93,7 +93,7 @@ Ein zweiter Lauf auf demselben Server ändert keine Schlüssel; er baut und star
 1. Repository holen:
 
    ```bash
-   git clone https://github.com/lostevo/gameserverpanel.git /opt/gsp
+   git clone https://github.com/LostEvo/CaracalPanel.git /opt/gsp
    ```
 
    ```bash
@@ -203,7 +203,7 @@ sudo /opt/gsp/deploy/update.sh install
    ```
 
    ```bash
-   for f in gsp-daemon-linux-amd64 install-daemon.sh gsp-daemon.service gsp-daemon-update.path gsp-daemon-update.service SHA256SUMS; do curl -fLO "https://github.com/lostevo/gameserverpanel/releases/download/v$VERSION/$f"; done
+   for f in gsp-daemon-linux-amd64 install-daemon.sh gsp-daemon.service gsp-daemon-update.path gsp-daemon-update.service SHA256SUMS; do curl -fLO "https://github.com/LostEvo/CaracalPanel/releases/download/v$VERSION/$f"; done
    ```
 
    ```bash

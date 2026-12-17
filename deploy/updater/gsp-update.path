@@ -1,6 +1,6 @@
 [Unit]
 Description=Update-Aufträge aus dem Caracal-Panel erkennen
-Documentation=https://github.com/LostEvo/GameServerPanel/blob/main/docs/UPDATES.md
+Documentation=https://github.com/LostEvo/CaracalPanel/blob/main/docs/UPDATES.md
 
 [Path]
 # Das Panel legt einen Auftrag (JSON) in diesen Ordner, z. B. über den Button unter Admin → Updates.

@@ -2,7 +2,7 @@
 # Installiert Caracal auf einem frischen Server (Ubuntu/Debian): Docker, Panel und Update-Dienst. Danach geht
 # es im Browser weiter: https://<Domain>/setup legt das Admin-Konto und die erste Node an.
 #
-#   curl -fsSL https://raw.githubusercontent.com/LostEvo/GameServerPanel/main/deploy/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/LostEvo/CaracalPanel/main/deploy/install.sh | sudo bash
 #   sudo deploy/install.sh                      (aus einem vorhandenen Checkout)
 #
 # Ohne Optionen fragt das Skript nach Domain, E-Mail-Adresse und ob dieser Server auch Game-Server hosten soll.
@@ -17,7 +17,7 @@
 # Anleitung: docs/BETRIEB.md
 set -Eeuo pipefail
 
-REPO_URL=${GSP_REPO_URL:-https://github.com/LostEvo/GameServerPanel.git}
+REPO_URL=${GSP_REPO_URL:-https://github.com/LostEvo/CaracalPanel.git}
 
 info() { printf '\033[1;33m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWarnung:\033[0m %s\n' "$*" >&2; }
