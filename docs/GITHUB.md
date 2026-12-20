@@ -78,6 +78,8 @@ Bearbeiten bleibt ein leeres Feld das gespeicherte Token; „Token entfernen“ 
    - liefert GitHub die Liste nicht (sehr große Repositories, API-Limit), die Archivgröße vom letzten
      Abgleich als Schätzung, höchstens 99 %: `12,4 MB von ca. 30,0 MB (41 %), 213 Dateien …`
    - beim ersten Abgleich ohne diese Angaben nur `12,4 MB geladen, 213 Dateien …`
+   - Solange GitHub das Archiv noch erzeugt (bei großen Repositories teils über eine Minute, noch bevor
+     das erste Byte kommt): `GitHub erstellt das Archiv, warte auf die ersten Daten (42 s) …`
 
    Am Ende folgt `auf abc1234 aktualisiert (30,0 MB, 512 Dateien).` Gesperrte Dateien und solche, die
    `.gitattributes` vom Archiv ausnimmt, können den Anteil knapp unter 100 % enden lassen.

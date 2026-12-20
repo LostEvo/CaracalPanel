@@ -30,6 +30,8 @@ type fakeGit struct {
 	downloads  int
 	// slow verzögert jedes gelesene Stück des Archivs (für Fortschrittszeilen)
 	slow time.Duration
+	// wait: Pause, bevor das Archiv die ersten Daten liefert (nur mit slow)
+	wait time.Duration
 	// sized: Das Archiv nennt seine Größe (wie mit Content-Length); sonst −1 wie meist bei GitHub
 	sized bool
 	// treeErr: Antwort von Tree; nil = Dateiliste aus files
@@ -45,13 +47,16 @@ type slowBody struct {
 	data  []byte
 	size  int64
 	delay time.Duration
+	// wait: Pause vor dem ersten Stück (GitHub erzeugt das Archiv noch)
+	wait time.Duration
 }
 
 func (b *slowBody) Read(p []byte) (int, error) {
 	if len(b.data) == 0 {
 		return 0, io.EOF
 	}
-	time.Sleep(b.delay)
+	time.Sleep(b.delay + b.wait)
+	b.wait = 0
 	n := copy(p[:min(len(p), 64)], b.data)
 	b.data = b.data[n:]
 	return n, nil
@@ -143,7 +148,7 @@ func (g *fakeGit) Download(_ context.Context, _ gitsync.Repo, sha string) (io.Re
 		if g.sized {
 			size = int64(buf.Len())
 		}
-		return &slowBody{data: buf.Bytes(), size: size, delay: g.slow}, nil
+		return &slowBody{data: buf.Bytes(), size: size, delay: g.slow, wait: g.wait}, nil
 	}
 	return io.NopCloser(&buf), nil
 }
@@ -543,5 +548,20 @@ func TestGitSyncFetchesOnlyChangedFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, "git", testUUID+".files")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("Dateiliste nach Löschen noch da: %v", err)
+	}
+}
+
+func TestGitSyncProgressWhileGitHubBuildsArchive(t *testing.T) {
+	defer server.SetGitProgressInterval(20 * time.Millisecond)()
+	git := &fakeGit{slow: 5 * time.Millisecond, wait: 120 * time.Millisecond}
+	git.set("3333333333333333333333333333333333333333", progressFiles(0), nil)
+	f, instance := progressServer(t, git)
+
+	progress := syncWithProgress(t, f, instance)
+	if !strings.Contains(progress[0], "GitHub erstellt das Archiv, warte auf die ersten Daten (") {
+		t.Errorf("erste Zeile: %q", progress[0])
+	}
+	if last := progress[len(progress)-1]; !strings.Contains(last, " entpackt (") {
+		t.Errorf("nach dem Warten: %q", last)
 	}
 }

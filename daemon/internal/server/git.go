@@ -36,6 +36,8 @@ type gitProgress struct {
 	estimate     bool
 	// tree: Umfang laut Dateiliste; gilt, wenn tree.Files > 0 und archiveTotal unbekannt
 	tree gitsync.TreeSize
+	// started: Beginn des Downloads (für die Wartezeit, bis GitHub die ersten Daten schickt)
+	started time.Time
 }
 
 func (p *gitProgress) Read(b []byte) (int, error) {
@@ -62,6 +64,10 @@ func formatMiB(bytes int64) string {
 func (p *gitProgress) line() string {
 	loaded := p.bytes.Load()
 	files := p.files.Load()
+	if loaded == 0 && !p.started.IsZero() {
+		// GitHub erzeugt das Archiv erst auf Anfrage und schickt bei großen Repositories minutenlang nichts.
+		return fmt.Sprintf("GitHub erstellt das Archiv, warte auf die ersten Daten (%d s)", int(time.Since(p.started).Seconds()))
+	}
 	switch {
 	case p.archiveTotal > 0 && !p.estimate:
 		percent := min(loaded*100/p.archiveTotal, 100)
@@ -232,12 +238,13 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	}
 	// Ab hier passt der gemerkte Stand nicht mehr sicher zu den Dateien, bis das Archiv vollständig entpackt ist.
 	s.removeGitManifest(repo.ID)
+	downloadStarted := time.Now()
 	body, err := s.env.Git.Download(ctx, repo, sha)
 	if err != nil {
 		return fail(err)
 	}
 	defer body.Close()
-	progress := &gitProgress{reader: body}
+	progress := &gitProgress{reader: body, started: downloadStarted}
 	if sized, ok := body.(gitsync.Sized); ok {
 		progress.archiveTotal = sized.Size()
 	}
