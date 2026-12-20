@@ -245,6 +245,7 @@ func (m *Manager) Delete(ctx context.Context, uuid string) error {
 		}
 	}
 	if m.env.GitStateDir != "" {
+		_ = os.RemoveAll(server.gitManifestDir())
 		if err := os.Remove(server.gitStatePath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 			errs = append(errs, err)
 		}

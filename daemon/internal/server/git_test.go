@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -30,9 +32,12 @@ type fakeGit struct {
 	slow time.Duration
 	// sized: Das Archiv nennt seine Größe (wie mit Content-Length); sonst −1 wie meist bei GitHub
 	sized bool
-	// treeErr: Antwort von TreeSize; nil = Dateiliste aus files
+	// treeErr: Antwort von Tree; nil = Dateiliste aus files
 	treeErr error
 	trees   int
+	// fileDownloads zählt einzeln geholte Dateien; corrupt verfälscht sie
+	fileDownloads int
+	corrupt       bool
 }
 
 // slowBody liefert das Archiv in kleinen Stücken mit Pause und nennt die Größe wie gitsync.Sized.
@@ -61,19 +66,51 @@ func (g *fakeGit) Resolve(_ context.Context, _ gitsync.Repo) (string, error) {
 	return g.sha, g.resolveErr
 }
 
-func (g *fakeGit) TreeSize(_ context.Context, _ gitsync.Repo, _ string) (gitsync.TreeSize, error) {
+func (g *fakeGit) Tree(_ context.Context, repo gitsync.Repo, _ string) (gitsync.Tree, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.trees++
 	if g.treeErr != nil {
-		return gitsync.TreeSize{}, g.treeErr
+		return gitsync.Tree{}, g.treeErr
 	}
-	var size gitsync.TreeSize
-	for _, content := range g.files {
-		size.Files++
-		size.Bytes += int64(len(content))
+	var tree gitsync.Tree
+	for name, content := range g.files {
+		relative := name
+		if repo.Source != "" {
+			trimmed, ok := strings.CutPrefix(name, repo.Source+"/")
+			if !ok {
+				continue
+			}
+			relative = trimmed
+		}
+		tree.Entries = append(tree.Entries, gitsync.TreeEntry{Path: relative, SHA: blobSHA(content), Size: int64(len(content))})
 	}
-	return size, nil
+	return tree, nil
+}
+
+// File liefert den Inhalt wie raw.githubusercontent.com; corrupt verfälscht ihn (Prüfsumme passt nicht).
+func (g *fakeGit) File(ctx context.Context, repo gitsync.Repo, _ string, entry gitsync.TreeEntry) (io.ReadCloser, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.fileDownloads++
+	name := entry.Path
+	if repo.Source != "" {
+		name = repo.Source + "/" + name
+	}
+	content, ok := g.files[name]
+	if !ok {
+		return nil, gitsync.ErrNoAccess
+	}
+	if g.corrupt {
+		content = strings.ToUpper(content)
+	}
+	return gitsync.NewBlobReader(io.NopCloser(strings.NewReader(content)), entry.SHA, entry.Size), nil
+}
+
+func blobSHA(content string) string {
+	h := sha1.New() //nolint:gosec // Git-Prüfsumme, keine Sicherheitsfunktion
+	_, _ = fmt.Fprintf(h, "blob %d\x00%s", len(content), content)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func (g *fakeGit) Download(_ context.Context, _ gitsync.Repo, sha string) (io.ReadCloser, error) {
@@ -316,8 +353,9 @@ func TestGitSyncProgressWithArchiveSize(t *testing.T) {
 	if !strings.Contains(progress[0], " KB von ") || !strings.Contains(progress[0], "%), ") || !strings.Contains(progress[0], "Dateien") {
 		t.Errorf("Fortschrittszeile: %q", progress[0])
 	}
-	if git.trees != 0 {
-		t.Errorf("Dateiliste trotz bekannter Größe abgefragt: %d", git.trees)
+	// Die Dateiliste wird auch bei bekannter Größe geholt: Sie ist die Grundlage für den nächsten Einzelabgleich.
+	if git.trees != 1 {
+		t.Errorf("Dateiliste: %d Abfragen", git.trees)
 	}
 	if !consoleContains(instance, "auf 3333333 aktualisiert (") || !consoleContains(instance, "40 Dateien)") {
 		t.Errorf("Abschlusszeile fehlt: %q", instance.Console(500))
@@ -385,5 +423,125 @@ func TestGitSyncProgressEstimatedFromLastSync(t *testing.T) {
 	}
 	if estimated == 0 {
 		t.Errorf("keine geschätzte Zeile: %q", progress)
+	}
+}
+
+func TestGitSyncFetchesOnlyChangedFiles(t *testing.T) {
+	f := newFixture(t)
+	git := &fakeGit{}
+	f.env.Git = git
+	f.env.GitStateDir = filepath.Join(f.dir, "git")
+	files := map[string]string{"README.md": "nicht kopieren"}
+	for i := range 10 {
+		files[fmt.Sprintf("src/lua/datei%d.lua", i)] = fmt.Sprintf("print(%d)", i)
+	}
+	snapshot := func(changes map[string]string, removed ...string) map[string]string {
+		next := map[string]string{}
+		for name, content := range files {
+			next[name] = content
+		}
+		for name, content := range changes {
+			next[name] = content
+		}
+		for _, name := range removed {
+			delete(next, name)
+		}
+		files = next
+		return next
+	}
+	git.set("1111111111111111111111111111111111111111", snapshot(nil), nil)
+
+	cfg := testConfig()
+	cfg.Git = []gitsync.Repo{{ID: "repo1", Repository: "owner/repo", Source: "src", Path: "garrysmod", Clean: true}}
+	instance := f.put(t, cfg)
+	root := filepath.Join(instance.VolumePath(), "garrysmod")
+	sync := func() server.GitResult {
+		t.Helper()
+		if err := instance.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateRunning)
+		results := <-f.reporter.Git
+		if err := instance.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateOffline)
+		if len(results) != 1 || results[0].Error != "" {
+			t.Fatalf("Ergebnis: %+v", results)
+		}
+		return results[0]
+	}
+	read := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return string(data)
+	}
+
+	// Erster Abgleich: ganzes Archiv, danach ist die Dateiliste gemerkt
+	if result := sync(); !result.Changed || git.count() != 1 || git.fileDownloads != 0 {
+		t.Fatalf("erster Abgleich: %+v downloads=%d files=%d", result, git.count(), git.fileDownloads)
+	}
+
+	// Eine Datei geändert, eine neu, eine entfernt; eine lokal gelöschte wird nachgeholt
+	if err := os.Remove(filepath.Join(root, "lua/datei5.lua")); err != nil {
+		t.Fatal(err)
+	}
+	git.set("2222222222222222222222222222222222222222", snapshot(map[string]string{
+		"src/lua/datei1.lua": "print('neu')", "src/lua/neu.lua": "neu",
+	}, "src/lua/datei2.lua"), nil)
+	result := sync()
+	if !result.Changed || result.Commit != git.sha || git.count() != 1 || git.fileDownloads != 3 {
+		t.Fatalf("Einzelabgleich: %+v downloads=%d files=%d", result, git.count(), git.fileDownloads)
+	}
+	if read("lua/datei1.lua") != "print('neu')" || read("lua/neu.lua") != "neu" || read("lua/datei5.lua") != "print(5)" {
+		t.Error("geänderte Dateien fehlen")
+	}
+	if _, err := os.Stat(filepath.Join(root, "lua/datei2.lua")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("entfernte Datei noch da: %v", err)
+	}
+	if !consoleContains(instance, "auf 2222222 aktualisiert (3 Dateien geändert, 1 entfernt") {
+		t.Errorf("Konsolenzeile fehlt: %q", instance.Console(100))
+	}
+
+	// Prüfsumme passt nicht: zurück auf das ganze Archiv, das alles richtig stellt
+	git.mu.Lock()
+	git.corrupt = true
+	git.mu.Unlock()
+	git.set("3333333333333333333333333333333333333333", snapshot(map[string]string{"src/lua/datei3.lua": "print('drei')"}), nil)
+	if result := sync(); !result.Changed || git.count() != 2 {
+		t.Fatalf("Prüfsummenfehler: %+v downloads=%d", result, git.count())
+	}
+	if read("lua/datei3.lua") != "print('drei')" {
+		t.Error("Archiv hat die Datei nicht richtig gestellt")
+	}
+	if !consoleContains(instance, "Einzelabgleich fehlgeschlagen") {
+		t.Error("Hinweis auf den Rückfall fehlt")
+	}
+	git.mu.Lock()
+	git.corrupt = false
+	git.mu.Unlock()
+
+	// Mehr als die Hälfte geändert: ganzes Archiv
+	changes := map[string]string{}
+	for i := range 10 {
+		changes[fmt.Sprintf("src/lua/datei%d.lua", i)] = fmt.Sprintf("print(%d, 'v4')", i)
+	}
+	before := git.fileDownloads
+	git.set("4444444444444444444444444444444444444444", snapshot(changes), nil)
+	if result := sync(); !result.Changed || git.count() != 3 || git.fileDownloads != before {
+		t.Fatalf("viele Änderungen: %+v downloads=%d files=%d", result, git.count(), git.fileDownloads-before)
+	}
+	if read("lua/datei9.lua") != "print(9, 'v4')" {
+		t.Error("Archiv nicht entpackt")
+	}
+
+	if err := f.manager.Delete(context.Background(), testUUID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(f.dir, "git", testUUID+".files")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Dateiliste nach Löschen noch da: %v", err)
 	}
 }

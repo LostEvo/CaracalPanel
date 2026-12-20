@@ -1,16 +1,22 @@
 // Package gitsync holt GitHub-Repositories für Game-Server: Es ermittelt den aktuellen Commit eines Branches
 // über das Git-HTTP-Protokoll (ohne git auf der Node) und lädt den Stand als tar.gz über die GitHub-API.
+// Für kleine Änderungen liefert es die Dateiliste eines Commits und einzelne Dateien (raw.githubusercontent.com),
+// jeweils mit Git-Prüfsumme, damit die Node nur Geändertes holen muss.
 package gitsync
 
 import (
 	"bufio"
 	"context"
+	"crypto/sha1" //nolint:gosec // Git-Objekt-IDs sind SHA-1; dient der Prüfung, nicht der Sicherheit
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -66,13 +72,14 @@ var (
 	ErrTooLarge       = errors.New("Repository ist zu groß")
 )
 
-// Client spricht mit GitHub; WebBase und APIBase sind für Tests austauschbar.
+// Client spricht mit GitHub; WebBase, APIBase und RawBase sind für Tests austauschbar.
 type Client struct {
 	HTTP      *http.Client
 	WebBase   string
 	APIBase   string
+	RawBase   string
 	UserAgent string
-	// MaxArchiveBytes begrenzt den Download (gepackt); 0 = 2 GiB
+	// MaxArchiveBytes begrenzt den Download (gepackt); 0 = 4 GiB
 	MaxArchiveBytes int64
 }
 
@@ -82,6 +89,7 @@ func New(userAgent string) *Client {
 		HTTP:      &http.Client{Timeout: 10 * time.Minute},
 		WebBase:   "https://github.com",
 		APIBase:   "https://api.github.com",
+		RawBase:   "https://raw.githubusercontent.com",
 		UserAgent: userAgent,
 	}
 }
@@ -219,7 +227,7 @@ func (c *Client) Download(ctx context.Context, repo Repo, sha string) (io.ReadCl
 	}
 	limit := c.MaxArchiveBytes
 	if limit <= 0 {
-		limit = 2 << 30
+		limit = 4 << 30
 	}
 	if response.ContentLength > limit {
 		response.Body.Close()
@@ -237,24 +245,48 @@ type TreeSize struct {
 	Bytes int64
 }
 
+// TreeEntry ist eine reguläre Datei im übernommenen Ordner: Pfad relativ zu Source, Git-Objekt-ID (Blob-SHA)
+// und Größe ungepackt.
+type TreeEntry struct {
+	Path       string
+	SHA        string
+	Size       int64
+	Executable bool
+}
+
+// Tree ist die Dateiliste eines Commits im übernommenen Ordner.
+type Tree struct {
+	Entries []TreeEntry
+}
+
+// Size zählt Dateien und Byte der Liste.
+func (t Tree) Size() TreeSize {
+	var size TreeSize
+	for _, entry := range t.Entries {
+		size.Files++
+		size.Bytes += max(entry.Size, 0)
+	}
+	return size
+}
+
 // ErrTreeTruncated: GitHub liefert die Dateiliste sehr großer Repositories nur unvollständig.
 var ErrTreeTruncated = errors.New("Dateiliste von GitHub unvollständig")
 
 const maxTreeBytes = 64 << 20
 
-// TreeSize fragt die Dateiliste eines Commits ab (eine Anfrage an die GitHub-API) und zählt die Dateien im
-// übernommenen Ordner. Dient nur der Fortschrittsanzeige.
-func (c *Client) TreeSize(ctx context.Context, repo Repo, sha string) (TreeSize, error) {
+// Tree fragt die Dateiliste eines Commits ab (eine Anfrage an die GitHub-API) und behält die regulären
+// Dateien im übernommenen Ordner. Symlinks (Modus 120000) und Submodule übergeht das Entpacken ohnehin.
+func (c *Client) Tree(ctx context.Context, repo Repo, sha string) (Tree, error) {
 	if err := repo.Validate(); err != nil {
-		return TreeSize{}, err
+		return Tree{}, err
 	}
 	if !shaPattern.MatchString(sha) {
-		return TreeSize{}, errors.New("ungültiger Commit")
+		return Tree{}, errors.New("ungültiger Commit")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		fmt.Sprintf("%s/repos/%s/git/trees/%s?recursive=1", c.APIBase, repo.Repository, sha), nil)
 	if err != nil {
-		return TreeSize{}, err
+		return Tree{}, err
 	}
 	request.Header.Set("User-Agent", c.UserAgent)
 	request.Header.Set("Accept", "application/vnd.github+json")
@@ -264,11 +296,11 @@ func (c *Client) TreeSize(ctx context.Context, repo Repo, sha string) (TreeSize,
 	}
 	response, err := c.HTTP.Do(request)
 	if err != nil {
-		return TreeSize{}, fmt.Errorf("GitHub nicht erreichbar: %w", err)
+		return Tree{}, fmt.Errorf("GitHub nicht erreichbar: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return TreeSize{}, fmt.Errorf("GitHub antwortete mit HTTP %d", response.StatusCode)
+		return Tree{}, fmt.Errorf("GitHub antwortete mit HTTP %d", response.StatusCode)
 	}
 	var tree struct {
 		Truncated bool `json:"truncated"`
@@ -276,29 +308,114 @@ func (c *Client) TreeSize(ctx context.Context, repo Repo, sha string) (TreeSize,
 			Path string `json:"path"`
 			Mode string `json:"mode"`
 			Type string `json:"type"`
+			SHA  string `json:"sha"`
 			Size int64  `json:"size"`
 		} `json:"tree"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxTreeBytes)).Decode(&tree); err != nil {
-		return TreeSize{}, errors.New("unerwartete Antwort von GitHub")
+		return Tree{}, errors.New("unerwartete Antwort von GitHub")
 	}
 	if tree.Truncated {
-		return TreeSize{}, ErrTreeTruncated
+		return Tree{}, ErrTreeTruncated
 	}
-	var size TreeSize
+	result := Tree{Entries: make([]TreeEntry, 0, len(tree.Tree))}
 	for _, entry := range tree.Tree {
-		// 120000 = Symlink (wird beim Entpacken übergangen); Submodule haben den Typ "commit".
-		if entry.Type != "blob" || entry.Mode == "120000" {
+		if entry.Type != "blob" || entry.Mode == "120000" || !shaPattern.MatchString(entry.SHA) {
 			continue
 		}
-		if repo.Source != "" && !strings.HasPrefix(entry.Path, repo.Source+"/") {
-			continue
+		relative := entry.Path
+		if repo.Source != "" {
+			trimmed, ok := strings.CutPrefix(entry.Path, repo.Source+"/")
+			if !ok {
+				continue
+			}
+			relative = trimmed
 		}
-		size.Files++
-		size.Bytes += max(entry.Size, 0)
+		result.Entries = append(result.Entries, TreeEntry{
+			Path: relative, SHA: entry.SHA, Size: max(entry.Size, 0), Executable: entry.Mode == "100755",
+		})
 	}
-	return size, nil
+	return result, nil
 }
+
+// ErrChecksum: Der Inhalt einer Datei passt nicht zur Prüfsumme aus der Dateiliste.
+var ErrChecksum = errors.New("Datei von GitHub passt nicht zur Prüfsumme")
+
+// File lädt eine Datei eines Commits (entry aus Tree) von raw.githubusercontent.com. Der Inhalt wird beim
+// Lesen gegen Größe und Git-Prüfsumme geprüft; passt er nicht, endet das Lesen mit ErrChecksum statt io.EOF.
+// Der Aufrufer schließt den Body.
+func (c *Client) File(ctx context.Context, repo Repo, commit string, entry TreeEntry) (io.ReadCloser, error) {
+	if err := repo.Validate(); err != nil {
+		return nil, err
+	}
+	if !shaPattern.MatchString(commit) || !shaPattern.MatchString(entry.SHA) || !validSource(entry.Path) || entry.Path == "" {
+		return nil, errors.New("ungültige Datei")
+	}
+	full := entry.Path
+	if repo.Source != "" {
+		full = repo.Source + "/" + entry.Path
+	}
+	segments := strings.Split(full, "/")
+	for i, segment := range segments {
+		segments[i] = url.PathEscape(segment)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		fmt.Sprintf("%s/%s/%s/%s", c.RawBase, repo.Repository, commit, strings.Join(segments, "/")), nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("User-Agent", c.UserAgent)
+	if repo.Token != "" {
+		request.Header.Set("Authorization", "token "+repo.Token)
+	}
+	response, err := c.HTTP.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("GitHub nicht erreichbar: %w", err)
+	}
+	switch {
+	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusNotFound:
+		response.Body.Close()
+		return nil, ErrNoAccess
+	case response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusTooManyRequests:
+		response.Body.Close()
+		return nil, errors.New("GitHub-Limit erreicht")
+	case response.StatusCode != http.StatusOK:
+		response.Body.Close()
+		return nil, fmt.Errorf("GitHub antwortete mit HTTP %d", response.StatusCode)
+	}
+	return NewBlobReader(response.Body, entry.SHA, entry.Size), nil
+}
+
+// blobReader prüft beim Lesen Größe und Git-Prüfsumme (SHA-1 über "blob <Größe>\0" und den Inhalt).
+type blobReader struct {
+	body io.ReadCloser
+	hash hash.Hash
+	want string
+	size int64
+	read int64
+}
+
+// NewBlobReader prüft body beim Lesen gegen Größe und Git-Prüfsumme (wie die Antworten von File).
+func NewBlobReader(body io.ReadCloser, sha string, size int64) io.ReadCloser {
+	h := sha1.New() //nolint:gosec // siehe Import
+	_, _ = fmt.Fprintf(h, "blob %d\x00", size)
+	return &blobReader{body: body, hash: h, want: sha, size: size}
+}
+
+func (r *blobReader) Read(p []byte) (int, error) {
+	n, err := r.body.Read(p)
+	r.read += int64(n)
+	r.hash.Write(p[:n])
+	if r.read > r.size {
+		return n, ErrChecksum
+	}
+	if errors.Is(err, io.EOF) && (r.read != r.size || hex.EncodeToString(r.hash.Sum(nil)) != r.want) {
+		return n, ErrChecksum
+	}
+	return n, err
+}
+
+func (r *blobReader) Close() error { return r.body.Close() }
 
 // Sized liefern Antworten von Download: Größe des Archivs in Byte, −1 wenn GitHub sie nicht nennt
 // (codeload.github.com sendet meist ohne Content-Length).

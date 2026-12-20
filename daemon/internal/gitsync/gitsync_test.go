@@ -2,6 +2,8 @@ package gitsync
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -66,19 +68,29 @@ func fakeGitHub(t *testing.T) (*Client, *[]string) {
 			return
 		}
 		_, _ = fmt.Fprintf(w, `{"sha":%q,"truncated":%t,"tree":[
-			{"path":"README.md","mode":"100644","type":"blob","size":100},
-			{"path":"lua","mode":"040000","type":"tree"},
-			{"path":"lua/init.lua","mode":"100644","type":"blob","size":2000},
-			{"path":"lua/run.sh","mode":"100755","type":"blob","size":30},
-			{"path":"lua/link","mode":"120000","type":"blob","size":8},
-			{"path":"luaextra/x.lua","mode":"100644","type":"blob","size":5},
-			{"path":"vendor/lib","mode":"160000","type":"commit"}]}`, r.PathValue("sha"), r.PathValue("repo") == "big")
+			{"path":"README.md","mode":"100644","type":"blob","size":100,"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+			{"path":"lua","mode":"040000","type":"tree","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+			{"path":"lua/init.lua","mode":"100644","type":"blob","size":2000,"sha":"cccccccccccccccccccccccccccccccccccccccc"},
+			{"path":"lua/run.sh","mode":"100755","type":"blob","size":30,"sha":"dddddddddddddddddddddddddddddddddddddddd"},
+			{"path":"lua/link","mode":"120000","type":"blob","size":8,"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+			{"path":"luaextra/x.lua","mode":"100644","type":"blob","size":5,"sha":"ffffffffffffffffffffffffffffffffffffffff"},
+			{"path":"bad.lua","mode":"100644","type":"blob","size":5,"sha":"../x"},
+			{"path":"vendor/lib","mode":"160000","type":"commit","sha":"9999999999999999999999999999999999999999"}]}`, r.PathValue("sha"), r.PathValue("repo") == "big")
+	})
+	mux.HandleFunc("GET /raw/{owner}/{repo}/{sha}/{file...}", func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.String())
+		if r.PathValue("repo") == "private" && r.Header.Get("Authorization") != "token geheim" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = io.WriteString(w, "inhalt von "+r.PathValue("file"))
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	client := New("gsp-test")
 	client.WebBase = server.URL
 	client.APIBase = server.URL
+	client.RawBase = server.URL + "/raw"
 	client.MaxArchiveBytes = 1000
 	return client, &seen
 }
@@ -177,26 +189,95 @@ func TestDownloadLimitAndValidation(t *testing.T) {
 	}
 }
 
-func TestTreeSizeCountsFilesInSource(t *testing.T) {
+func TestTreeListsFilesInSource(t *testing.T) {
 	client, _ := fakeGitHub(t)
 	ctx := context.Background()
-	whole, err := client.TreeSize(ctx, repo("acme/addon", "", ""), shaMain)
-	if err != nil || whole != (TreeSize{Files: 4, Bytes: 2135}) {
+	whole, err := client.Tree(ctx, repo("acme/addon", "", ""), shaMain)
+	if err != nil || whole.Size() != (TreeSize{Files: 4, Bytes: 2135}) {
 		t.Fatalf("ganzes Repo: %+v %v", whole, err)
 	}
 	sub := repo("acme/addon", "", "")
 	sub.Source = "lua"
-	part, err := client.TreeSize(ctx, sub, shaMain)
-	if err != nil || part != (TreeSize{Files: 2, Bytes: 2030}) {
+	part, err := client.Tree(ctx, sub, shaMain)
+	if err != nil || part.Size() != (TreeSize{Files: 2, Bytes: 2030}) {
 		t.Fatalf("Unterordner: %+v %v", part, err)
 	}
-	if _, err := client.TreeSize(ctx, repo("acme/big", "", ""), shaMain); !errors.Is(err, ErrTreeTruncated) {
+	want := []TreeEntry{
+		{Path: "init.lua", SHA: "cccccccccccccccccccccccccccccccccccccccc", Size: 2000},
+		{Path: "run.sh", SHA: "dddddddddddddddddddddddddddddddddddddddd", Size: 30, Executable: true},
+	}
+	if fmt.Sprint(part.Entries) != fmt.Sprint(want) {
+		t.Errorf("Einträge: %+v", part.Entries)
+	}
+	if _, err := client.Tree(ctx, repo("acme/big", "", ""), shaMain); !errors.Is(err, ErrTreeTruncated) {
 		t.Fatalf("unvollständig: %v", err)
 	}
-	if _, err := client.TreeSize(ctx, repo("acme/private", "", ""), shaMain); err == nil {
+	if _, err := client.Tree(ctx, repo("acme/private", "", ""), shaMain); err == nil {
 		t.Fatal("privat ohne Token")
 	}
-	if size, err := client.TreeSize(ctx, repo("acme/private", "", "geheim"), shaMain); err != nil || size.Files != 4 {
-		t.Fatalf("privat mit Token: %+v %v", size, err)
+	if tree, err := client.Tree(ctx, repo("acme/private", "", "geheim"), shaMain); err != nil || tree.Size().Files != 4 {
+		t.Fatalf("privat mit Token: %+v %v", tree, err)
+	}
+}
+
+func gitBlobSHA(content string) string {
+	h := sha1.New() //nolint:gosec // Git-Prüfsumme
+	_, _ = fmt.Fprintf(h, "blob %d\x00%s", len(content), content)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func TestFileChecksContent(t *testing.T) {
+	client, seen := fakeGitHub(t)
+	ctx := context.Background()
+	sub := repo("acme/private", "", "geheim")
+	sub.Source = "gmod files"
+	content := "inhalt von gmod files/lua/a b.lua"
+	entry := TreeEntry{Path: "lua/a b.lua", SHA: gitBlobSHA(content), Size: int64(len(content))}
+
+	body, err := client.File(ctx, sub, shaMain, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(body)
+	body.Close()
+	if err != nil || string(data) != content {
+		t.Fatalf("Inhalt: %q %v", data, err)
+	}
+	if last := (*seen)[len(*seen)-1]; last != "/raw/acme/private/"+shaMain+"/gmod%20files/lua/a%20b.lua" {
+		t.Errorf("Adresse: %s", last)
+	}
+
+	wrong := entry
+	wrong.SHA = gitBlobSHA("anders")
+	body, err = client.File(ctx, sub, shaMain, wrong)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(body); !errors.Is(err, ErrChecksum) {
+		t.Errorf("falsche Prüfsumme: %v", err)
+	}
+	body.Close()
+
+	short := entry
+	short.Size = 3
+	body, err = client.File(ctx, sub, shaMain, short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(body); !errors.Is(err, ErrChecksum) {
+		t.Errorf("falsche Größe: %v", err)
+	}
+	body.Close()
+
+	if _, err := client.File(ctx, repo("acme/private", "", ""), shaMain, entry); !errors.Is(err, ErrNoAccess) {
+		t.Errorf("ohne Token: %v", err)
+	}
+	for _, bad := range []TreeEntry{{Path: "../x", SHA: entry.SHA}, {Path: "", SHA: entry.SHA}, {Path: "a", SHA: "kurz"}} {
+		if _, err := client.File(ctx, sub, shaMain, bad); err == nil {
+			t.Errorf("ungültige Datei angenommen: %+v", bad)
+		}
+	}
+	if _, err := client.File(ctx, sub, "main", entry); err == nil {
+		t.Error("Commit ohne Hash angenommen")
 	}
 }

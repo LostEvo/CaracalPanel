@@ -1024,8 +1024,12 @@ die Version `dev`.
 - **Abgleich (Daemon, `internal/gitsync`):** nur beim Start bzw. Neustart, nach der Vorbereitung des
   Volumes und vor dem Image-Pull. Der aktuelle Commit kommt aus `info/refs` (Smart-HTTP, ohne `git` auf der
   Node), Reihenfolge Branch → Tag; das Archiv aus `api.github.com/repos/{repo}/tarball/{sha}` (höchstens
-  2 GiB gepackt, Entpacken über `os.Root` mit Denylist, Quota und ohne Symlinks). Heruntergeladen wird nur,
-  wenn sich der Commit gegenüber `<data>/git/<uuid>.json` geändert hat oder der Ordner fehlt. „Spiegeln“
+  4 GiB gepackt, Entpacken über `os.Root` mit Denylist, Quota und ohne Symlinks). Heruntergeladen wird nur,
+  wenn sich der Commit gegenüber `<data>/git/<uuid>.json` geändert hat oder der Ordner fehlt. Die Dateiliste
+  des Commits (`git/trees/{sha}?recursive=1`) wird je Repository in `<data>/git/<uuid>.files/<id>.json`
+  gemerkt; beim nächsten Commit holt der Daemon nur geänderte Dateien von `raw.githubusercontent.com`
+  (Git-Blob-SHA-1 geprüft, atomar geschrieben) und fällt bei mehr als 2000 Dateien, mehr als der Hälfte der
+  Daten oder jedem Fehler auf das Archiv zurück. „Spiegeln“
   entfernt danach alles im Ordner, was nicht im Archiv war (gesperrte Pfade bleiben). Mit `source`
   („Ordner im Repository“, API-Version 5) werden nur Einträge unter diesem Ordner entpackt und das Präfix
   abgeschnitten; fehlt der Ordner im Archiv, bleibt das Ziel unverändert und der Abgleich meldet einen

@@ -96,8 +96,11 @@ type Reporter interface {
 type GitClient interface {
 	Resolve(ctx context.Context, repo gitsync.Repo) (string, error)
 	Download(ctx context.Context, repo gitsync.Repo, sha string) (io.ReadCloser, error)
-	// TreeSize liefert den Umfang des Commits für die Fortschrittsanzeige; Fehler sind dafür unkritisch.
-	TreeSize(ctx context.Context, repo gitsync.Repo, sha string) (gitsync.TreeSize, error)
+	// Tree liefert die Dateiliste des Commits (Fortschritt, Abgleich nur geänderter Dateien); Fehler sind
+	// unkritisch, dann wird das ganze Archiv geladen.
+	Tree(ctx context.Context, repo gitsync.Repo, sha string) (gitsync.Tree, error)
+	// File lädt eine Datei des Commits und prüft sie beim Lesen gegen die Prüfsumme der Dateiliste.
+	File(ctx context.Context, repo gitsync.Repo, commit string, entry gitsync.TreeEntry) (io.ReadCloser, error)
 }
 
 // GitResult ist das Ergebnis eines Abgleichs (remoteGitSyncSchema in packages/shared).

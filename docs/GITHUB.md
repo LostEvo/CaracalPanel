@@ -60,9 +60,17 @@ Bearbeiten bleibt ein leeres Feld das gespeicherte Token; „Token entfernen“ 
 
 1. Die Node fragt bei GitHub den aktuellen Commit des Branches bzw. Tags ab.
 2. Ist er gleich dem zuletzt geholten und der Ordner vorhanden, passiert nichts weiter.
-3. Sonst lädt sie das Archiv dieses Commits (höchstens 2 GiB) und entpackt es in den Ordner. Gesperrte
-   Dateien des Eggs, Symlinks und unsichere Pfade werden übersprungen; das Speicherlimit gilt.
-4. Die Konsole zeigt jeden Schritt mit `[GSP] GitHub …`. Während des Ladens erscheint alle 2 Sekunden ein
+3. Sonst holt sie die Dateiliste des neuen Commits. Kennt sie die Liste des bisherigen Commits (ab dem
+   zweiten Abgleich), holt sie nur die geänderten Dateien einzeln (8 gleichzeitig, jede gegen ihre
+   Git-Prüfsumme geprüft): `14 Dateien geändert (2,3 MB), 1 entfernt – hole nur die Änderungen …` und am Ende
+   `auf abc1234 aktualisiert (14 Dateien geändert, 1 entfernt, 2,3 MB).` Fehlt eine Datei lokal oder hat sie
+   eine andere Größe, wird sie ebenfalls neu geholt; entfernt werden Dateien nur bei „Spiegeln“.
+4. Das ganze Archiv lädt sie, wenn es keine gemerkte Liste gibt (erster Abgleich, nach einem Daemon-Update),
+   wenn mehr als 2000 Dateien oder mehr als die Hälfte der Daten geändert sind, wenn GitHub die Liste nicht
+   liefert (sehr große Repositories, API-Limit) oder wenn der Einzelabgleich scheitert. Das Archiv (höchstens
+   4 GiB) wird in den Ordner entpackt. Gesperrte Dateien des Eggs, Symlinks und unsichere Pfade werden
+   übersprungen; das Speicherlimit gilt.
+5. Die Konsole zeigt jeden Schritt mit `[GSP] GitHub …`. Während des Ladens erscheint alle 2 Sekunden ein
    Zwischenstand. Der Anteil kommt aus der ersten verfügbaren Quelle:
    - GitHub nennt die Archivgröße (selten): `12,4 MB von 30,0 MB (41 %), 213 Dateien …`
    - sonst die Dateiliste des Commits (eine zusätzliche Anfrage an die GitHub-API; bei „Ordner im
@@ -82,7 +90,8 @@ Aktivitätsprotokoll.
 
 - Daemon mit API-Version 3 oder neuer, für „Ordner im Repository“ API-Version 5. Ist der Daemon älter, zeigt der Tab einen Hinweis und das Panel
   nimmt keine neuen Repositories (bzw. keinen Ordner im Repository) an. Aktualisieren: siehe [`BETRIEB.md`](BETRIEB.md).
-- Die Node muss `github.com` und `api.github.com` per HTTPS erreichen.
+- Die Node muss `github.com`, `api.github.com`, `codeload.github.com` und `raw.githubusercontent.com` per
+  HTTPS erreichen.
 
 ## Rechte für Sub-User
 

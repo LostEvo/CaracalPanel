@@ -171,6 +171,7 @@ func (s *Server) syncRepos(ctx context.Context, cfg Config) {
 		results = append(results, result)
 	}
 	// Nur noch verbundene Repositories behalten
+	s.pruneGitManifests(cfg.Git)
 	if err := s.saveGitState(next); err != nil {
 		s.logger().Warn("GitHub-Stand nicht gespeichert", "error", err)
 	}
@@ -205,6 +206,32 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	} else {
 		s.systemLine("GitHub %s: hole %s nach %s …", repo.Repository, shortSHA(sha), displayPath(repo.Path))
 	}
+	// Dateiliste des neuen Commits: für den Abgleich nur geänderter Dateien und als Fortschrittsanzeige
+	tree, treeErr := s.env.Git.Tree(ctx, repo, sha)
+	if treeErr != nil {
+		s.logger().Debug("GitHub-Dateiliste nicht verfügbar", "repository", repo.Repository, "error", treeErr)
+	}
+	if treeErr == nil && previous != "" && statErr == nil && info.IsDir() {
+		manifest := s.loadGitManifest(repo.ID)
+		if manifest.Commit == previous {
+			changed, err := s.syncChanges(ctx, repo, sha, tree, manifest)
+			switch {
+			case err == nil && changed != nil:
+				s.saveGitManifest(repo.ID, sha, tree)
+				result.Commit = sha
+				result.Changed = true
+				result.At = s.env.Now()
+				return result, gitState{Commit: sha, ArchiveBytes: previousState.ArchiveBytes}
+			case err != nil:
+				if ctx.Err() != nil {
+					return fail(errors.New("Zeitlimit beim Herunterladen überschritten"))
+				}
+				s.systemLine("GitHub %s: Einzelabgleich fehlgeschlagen (%v), lade das ganze Repository …", repo.Repository, err)
+			}
+		}
+	}
+	// Ab hier passt der gemerkte Stand nicht mehr sicher zu den Dateien, bis das Archiv vollständig entpackt ist.
+	s.removeGitManifest(repo.ID)
 	body, err := s.env.Git.Download(ctx, repo, sha)
 	if err != nil {
 		return fail(err)
@@ -216,16 +243,12 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	}
 	if progress.archiveTotal <= 0 {
 		// GitHub nennt die Größe meist nicht: Dateiliste des Commits, sonst die Größe vom letzten Mal.
-		tree, err := s.env.Git.TreeSize(ctx, repo, sha)
-		switch {
-		case err == nil && tree.Files > 0:
-			progress.tree = tree
+		switch size := tree.Size(); {
+		case treeErr == nil && size.Files > 0:
+			progress.tree = size
 		case previousState.ArchiveBytes > 0:
 			progress.archiveTotal = previousState.ArchiveBytes
 			progress.estimate = true
-		}
-		if err != nil {
-			s.logger().Debug("GitHub-Dateiliste nicht verfügbar", "repository", repo.Repository, "error", err)
 		}
 	}
 	reportCtx, stopReport := context.WithCancel(ctx)
@@ -248,6 +271,9 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	}
 	s.systemLine("GitHub %s: auf %s aktualisiert (%s, %d Dateien).", repo.Repository, shortSHA(sha),
 		formatMiB(progress.bytes.Load()), progress.files.Load())
+	if treeErr == nil {
+		s.saveGitManifest(repo.ID, sha, tree)
+	}
 	result.Commit = sha
 	result.Changed = true
 	result.At = s.env.Now()
