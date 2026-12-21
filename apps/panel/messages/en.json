@@ -1601,6 +1601,21 @@
           "daemon_source": "The current node rejected the transfer: {message}",
           "daemon_target": "The target node rejected the transfer: {message}"
         }
+      },
+      "egg": {
+        "title": "Egg",
+        "description": "The egg defines the install script, start command and variables. Switching keeps the server's files.",
+        "current": "Current: {egg}",
+        "choose": "Choose another egg",
+        "change": "Change egg",
+        "changeTitle": "Switch from {from} to {to}",
+        "changeDescription": "Check the image, start command and variables for the new egg. Variables with the same name keep their value, the others get the default.",
+        "reinstall": "Reinstall afterwards",
+        "reinstallHint": "Runs the new egg's install script. A running server is stopped first; the script may overwrite files.",
+        "cancel": "Cancel",
+        "submit": "Change egg",
+        "changed": "Egg changed. The new settings apply from the next start.",
+        "changedReinstall": "Egg changed, reinstall started."
       }
     },
     "import": {
@@ -3064,6 +3079,7 @@
       "admin_server_updated": "Updated the server's {section, select, details {details} build {resources} startup {startup parameters} other {settings}}",
       "admin_server_deleted": "Deleted server “{name}”",
       "admin_server_reinstalled": "Reinstall started by an admin",
+      "admin_server_egg_changed": "Egg changed: {from} → {to}",
       "admin_server_suspended": "Server suspended",
       "admin_server_unsuspended": "Server unsuspended",
       "server_power_start": "Started the server",

@@ -257,6 +257,31 @@ export async function getServerFormOptions() {
   return { nodes, eggs };
 }
 
+/** Eggs für die Auswahl beim Wechsel, nach Nest und Name sortiert. */
+export async function listEggChoices() {
+  return db().egg.findMany({
+    orderBy: [{ nest: { name: "asc" } }, { name: "asc" }],
+    select: { id: true, name: true, nest: { select: { name: true } } },
+  });
+}
+
+/** Neues Egg samt Variablen für die Vorschau des Wechsels; null, wenn es das Egg nicht gibt. */
+export async function getEggForChange(eggId: string) {
+  return db().egg.findUnique({
+    where: { id: eggId },
+    select: {
+      id: true,
+      name: true,
+      startup: true,
+      dockerImages: true,
+      variables: {
+        orderBy: [{ sort: "asc" }, { name: "asc" }],
+        select: { envName: true, name: true, description: true, defaultValue: true, rules: true },
+      },
+    },
+  });
+}
+
 export async function searchUsers(query: string) {
   const trimmed = query.trim();
   return db().user.findMany({
@@ -655,6 +680,62 @@ export async function updateServerStartup(
     ...(input.image !== undefined && input.image !== server.image ? { image: input.image } : {}),
     ...(input.startup !== undefined && input.startup !== server.startup ? { startupChanged: true } : {}),
   });
+  return { status: "ok", pending: await syncConfig(id) };
+}
+
+/**
+ * Stellt den Server auf ein anderes Egg um: neues Egg, Image, Startbefehl und Variablen in einem Schritt.
+ * Die Dateien bleiben unverändert; mit `reinstall` läuft danach das Install-Skript des neuen Eggs.
+ */
+export async function changeServerEgg(
+  actor: CurrentSession,
+  id: string,
+  input: {
+    eggId: string;
+    image: string;
+    startup: string;
+    variables: Record<string, string>;
+    reinstall: boolean;
+  },
+): Promise<SavedResult> {
+  const server = await loadServer(id);
+  if (!server) {
+    return { status: "error", error: "not_found" };
+  }
+  if (server.status === "transferring" || server.status === "installing" || server.status === "importing") {
+    return { status: "error", error: server.status };
+  }
+  const egg = await db().egg.findUnique({ where: { id: input.eggId }, include: { variables: true } });
+  if (!egg) {
+    return { status: "error", error: "egg_not_found" };
+  }
+  const checked = checkVariables(egg.variables, input.variables);
+  if (!checked.ok) {
+    return { status: "invalid_variables", violations: checked.violations };
+  }
+  await db().$transaction([
+    db().serverVariable.deleteMany({ where: { serverId: id } }),
+    db().server.update({
+      where: { id },
+      data: {
+        eggId: egg.id,
+        image: input.image,
+        startup: input.startup,
+        variables: { create: checked.values },
+      },
+    }),
+  ]);
+  await logServerEvent(actor, "admin:server.egg.changed", id, {
+    from: server.egg.name,
+    to: egg.name,
+    image: input.image,
+    reinstall: input.reinstall,
+  });
+  if (input.reinstall) {
+    // Das Egg ist gespeichert; scheitert nur die Neuinstallation, meldet das Formular sie als Hinweis
+    const result = await reinstallServer(actor, id, "admin:server.reinstalled");
+    return { status: "ok", pending: result.status === "error" ? (result.daemon ?? null) : null };
+  }
   return { status: "ok", pending: await syncConfig(id) };
 }
 

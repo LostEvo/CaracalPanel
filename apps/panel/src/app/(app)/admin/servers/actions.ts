@@ -24,6 +24,7 @@ import {
   updateServerBuild,
   updateServerDetails,
   updateServerStartup,
+  changeServerEgg,
   type DaemonFailure,
   type ServerError,
 } from "@/server/services/servers";
@@ -263,6 +264,38 @@ export async function updateStartupAction(_state: ActionState, formData: FormDat
   revalidateServer(id);
   const t = await getTranslations("admin.servers");
   return savedState(t("saved"), result.pending);
+}
+
+export async function changeEggAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  const actor = await requireAdminPermission("servers.manage");
+  const id = formString(formData, "id");
+  const parsed = await parseInput(startupSchema.extend({ eggId: z.string().min(1).max(32) }), {
+    eggId: formString(formData, "eggId"),
+    image: formString(formData, "image"),
+    startup: formString(formData, "startup"),
+  });
+  if (!parsed.ok) {
+    return parsed.state;
+  }
+  const reinstall = formBoolean(formData, "reinstall");
+  const result = await changeServerEgg(actor, id, {
+    ...parsed.data,
+    variables: readVariableFields(formData),
+    reinstall,
+  });
+  if (result.status === "invalid_variables") {
+    return { status: "error", fieldErrors: await variableFieldErrors(result.violations) };
+  }
+  if (result.status === "error") {
+    return errorState(result.error, result.daemon);
+  }
+  revalidateServer(id);
+  if (result.pending) {
+    // Gespeichert, aber die Node hat es (noch) nicht: Hinweis im Formular statt Weiterleitung
+    const t = await getTranslations("admin.servers.egg");
+    return savedState(t("changed"), result.pending);
+  }
+  redirect(`/admin/servers/${id}/startup?eggChanged=${reinstall ? "reinstall" : "1"}` as Route);
 }
 
 export async function reinstallServerAction(_state: ActionState, formData: FormData): Promise<ActionState> {

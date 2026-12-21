@@ -586,6 +586,12 @@ Deployment (Schritt 8) gebraucht; die Anleitung dazu steht dann in `docs/`.
 - **Änderungen** (Ressourcen, Startparameter, Besitzer, Sperre) speichert das Panel zuerst und
   synchronisiert dann; ist die Node nicht erreichbar, holt der Daemon den Stand beim nächsten Start.
   Die Oberfläche weist darauf hin.
+- **Egg wechseln** (Admin → Server → Startparameter): Nach Auswahl des neuen Eggs zeigt die Seite
+  (`?egg=<id>`) Image, Startbefehl und Variablen des neuen Eggs. Variablen mit gleichem Umgebungsnamen
+  behalten ihren Wert, wenn er die Regeln des neuen Eggs erfüllt (`carryOverVariables`), sonst gilt der
+  Standardwert. Gespeichert werden Egg, Image, Startbefehl und Variablen in einer Transaktion; die
+  Dateien bleiben unverändert. Auf Wunsch folgt eine Neuinstallation mit dem Install-Skript des neuen
+  Eggs. Gesperrt während Installation, Import und Transfer. Ereignis `admin:server.egg.changed`.
 - **Remote-API für Nodes:** `GET /api/remote/servers` und `POST /api/remote/servers/{uuid}/install`
   mit dem Node-Token (konstante Laufzeit beim Vergleich). Ein Installationsergebnis überschreibt eine
   Sperre nicht.

@@ -1601,6 +1601,21 @@
           "daemon_source": "Die bisherige Node hat den Transfer abgelehnt: {message}",
           "daemon_target": "Die Ziel-Node hat den Transfer abgelehnt: {message}"
         }
+      },
+      "egg": {
+        "title": "Egg",
+        "description": "Das Egg bestimmt Install-Skript, Startbefehl und Variablen. Beim Wechsel bleiben die Dateien des Servers erhalten.",
+        "current": "Aktuell: {egg}",
+        "choose": "Anderes Egg wählen",
+        "change": "Egg wechseln",
+        "changeTitle": "Wechsel von {from} zu {to}",
+        "changeDescription": "Prüfe Image, Startbefehl und Variablen für das neue Egg. Variablen mit gleichem Namen behalten ihren Wert, die übrigen bekommen den Standardwert.",
+        "reinstall": "Danach neu installieren",
+        "reinstallHint": "Führt das Install-Skript des neuen Eggs aus. Ein laufender Server wird vorher gestoppt; das Skript kann Dateien überschreiben.",
+        "cancel": "Abbrechen",
+        "submit": "Egg wechseln",
+        "changed": "Egg gewechselt. Die neuen Einstellungen gelten ab dem nächsten Start.",
+        "changedReinstall": "Egg gewechselt, Neuinstallation gestartet."
       }
     },
     "import": {
@@ -3064,6 +3079,7 @@
       "admin_server_updated": "{section, select, details {Details} build {Ressourcen} startup {Startparameter} other {Einstellungen}} des Servers geändert",
       "admin_server_deleted": "Server „{name}“ gelöscht",
       "admin_server_reinstalled": "Neuinstallation durch einen Admin gestartet",
+      "admin_server_egg_changed": "Egg geändert: {from} → {to}",
       "admin_server_suspended": "Server gesperrt",
       "admin_server_unsuspended": "Server entsperrt",
       "server_power_start": "Server gestartet",

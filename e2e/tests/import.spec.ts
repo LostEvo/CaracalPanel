@@ -138,6 +138,36 @@ test.describe("Import aus Pelican", () => {
     }
   });
 
+  test("Egg wechseln: Vorschau mit übernommenen Werten, gesperrt während des Imports", async ({
+    browser,
+  }) => {
+    const { page, close } = await adminPage(browser);
+    try {
+      await page.goto(`/admin/servers?q=${pelican.uuids.gmod}`);
+      await page.locator(`a[href^="/admin/servers/"]`).filter({ hasText: "GMod DarkRP" }).first().click();
+      await page.waitForURL(/\/admin\/servers\/[^/]+$/);
+      await page.getByRole("main").getByRole("link", { name: "Startparameter" }).click();
+      await page.waitForURL(/\/startup$/);
+      await expect(page.getByText(/^Aktuell: /)).toBeVisible();
+
+      await page.getByRole("combobox", { name: "Anderes Egg wählen" }).click();
+      await page.getByRole("option", { name: "Minecraft / Vanilla" }).click();
+      await page.getByRole("link", { name: "Egg wechseln" }).click();
+      await page.waitForURL(/\/startup\?egg=/);
+      await expect(page.getByText(/^Wechsel von .+ zu .+$/)).toBeVisible();
+      await expect(page.locator("#startup")).not.toBeEmpty();
+
+      await page.getByRole("button", { name: "Egg wechseln" }).click();
+      await expect(page.getByText("Der Server wird gerade aus dem alten Panel übernommen.")).toBeVisible();
+
+      await page.getByRole("link", { name: "Abbrechen" }).click();
+      await page.waitForURL(/\/startup$/);
+      await expect(page.getByRole("combobox", { name: "Anderes Egg wählen" })).toBeVisible();
+    } finally {
+      await close();
+    }
+  });
+
   test("Zeitpläne: anlegen, Aufgaben ordnen, auslösen und löschen", async ({ browser }) => {
     const shortId = pelican.uuids.gmod.slice(0, 8);
     const { page, close } = await adminPage(browser);
