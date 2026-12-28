@@ -2931,7 +2931,7 @@
       "tokenHint": "Nur für private Repositories: Fine-grained Token mit Leserecht auf „Contents“. Wird verschlüsselt gespeichert.",
       "tokenKeepHint": "Ein Token ist gespeichert. Leer lassen, um es zu behalten.",
       "clean": "Ordner spiegelt das Repository",
-      "cleanHint": "Dateien im Zielordner, die nicht im Repository sind, werden beim Abgleich gelöscht. Aus: Eigene Dateien (z. B. Konfigurationen) bleiben erhalten.",
+      "cleanHint": "Dateien im Zielordner, die nicht im Repository sind, werden beim Abgleich gelöscht. Aus: Nur Dateien, die aus dem Repository stammen und dort gelöscht wurden, werden entfernt. Eigene und auf dem Server bearbeitete Dateien bleiben dabei liegen.",
       "removeToken": "Token entfernen",
       "removeTokenHint": "Das Repository ist öffentlich und braucht kein Token mehr.",
       "connect": "Verbinden",

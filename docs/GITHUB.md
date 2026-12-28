@@ -21,8 +21,11 @@ Servers übernommen, z. B. über einen Zeitplan mit der Power-Aktion „Neu star
 7. **Ordner spiegelt das Repository:**
    - **An:** Der Ordner enthält danach genau das Repository. Dateien, die dort sonst liegen (auch
      Konfigurationen, die der Server selbst schreibt), werden beim Abgleich gelöscht.
-   - **Aus (Standard):** Dateien aus dem Repository werden überschrieben bzw. neu angelegt, alles andere
-     im Ordner bleibt. Im Repository gelöschte Dateien bleiben dann aber ebenfalls liegen.
+   - **Aus (Standard):** Dateien aus dem Repository werden überschrieben bzw. neu angelegt, eigene Dateien
+     im Ordner bleiben. Wird eine Datei im Repository gelöscht, verschwindet sie auch auf dem Server, aber
+     nur, wenn sie von dort stammt und auf dem Server nicht bearbeitet wurde. Bearbeitete Dateien bleiben
+     liegen; die Konsole nennt sie. Was schon vor dem ersten gemerkten Abgleich gelöscht wurde, kennt die
+     Node nicht und muss einmal von Hand weg.
 
 Das Repository wird beim nächsten Start geholt. Die Spalte **Stand** zeigt danach den Commit, den Zeitpunkt
 und gegebenenfalls den Fehler.
@@ -64,7 +67,8 @@ Bearbeiten bleibt ein leeres Feld das gespeicherte Token; „Token entfernen“ 
    zweiten Abgleich), holt sie nur die geänderten Dateien einzeln (8 gleichzeitig, jede gegen ihre
    Git-Prüfsumme geprüft): `14 Dateien geändert (2,3 MB), 1 entfernt – hole nur die Änderungen …` und am Ende
    `auf abc1234 aktualisiert (14 Dateien geändert, 1 entfernt, 2,3 MB).` Fehlt eine Datei lokal oder hat sie
-   eine andere Größe, wird sie ebenfalls neu geholt; entfernt werden Dateien nur bei „Spiegeln“.
+   eine andere Größe, wird sie ebenfalls neu geholt; entfernt werden Dateien,
+   die in der gemerkten Liste stehen und im neuen Commit fehlen (ohne „Spiegeln“ nur unveränderte).
 4. Das ganze Archiv lädt sie, wenn es keine gemerkte Liste gibt (erster Abgleich, nach einem Daemon-Update),
    wenn mehr als 2000 Dateien oder mehr als die Hälfte der Daten geändert sind, wenn GitHub die Liste nicht
    liefert (sehr große Repositories, API-Limit) oder wenn der Einzelabgleich scheitert. Das Archiv (höchstens
