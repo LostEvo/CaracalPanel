@@ -170,7 +170,7 @@ func (s *Server) syncRepos(ctx context.Context, cfg Config) {
 	next := map[string]gitState{}
 	results := make([]GitResult, 0, len(cfg.Git))
 	for _, repo := range cfg.Git {
-		result, current := s.syncRepo(ctx, repo, state[repo.ID])
+		result, current := s.syncRepo(ctx, repo, cfg.Git, state[repo.ID])
 		if current.Commit != "" {
 			next[repo.ID] = current
 		}
@@ -185,7 +185,7 @@ func (s *Server) syncRepos(ctx context.Context, cfg Config) {
 }
 
 // syncRepo gleicht ein Repository ab und liefert das Ergebnis für das Panel sowie den zu merkenden Stand.
-func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState gitState) (GitResult, gitState) {
+func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, repos []gitsync.Repo, previousState gitState) (GitResult, gitState) {
 	ctx, cancel := context.WithTimeout(ctx, gitRepoTimeout)
 	defer cancel()
 	previous := previousState.Commit
@@ -217,13 +217,13 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	if treeErr != nil {
 		s.logger().Debug("GitHub-Dateiliste nicht verfügbar", "repository", repo.Repository, "error", treeErr)
 	}
+	manifest := s.loadGitManifest(repo.ID)
 	if treeErr == nil && previous != "" && statErr == nil && info.IsDir() {
-		manifest := s.loadGitManifest(repo.ID)
 		if manifest.Commit == previous {
-			changed, err := s.syncChanges(ctx, repo, sha, tree, manifest)
+			changed, err := s.syncChanges(ctx, repo, repos, sha, tree, manifest)
 			switch {
 			case err == nil && changed != nil:
-				s.saveGitManifest(repo.ID, sha, tree)
+				s.saveGitManifest(repo, sha, tree)
 				result.Commit = sha
 				result.Changed = true
 				result.At = s.env.Now()
@@ -237,7 +237,7 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 		}
 	}
 	// Ab hier passt der gemerkte Stand nicht mehr sicher zu den Dateien, bis das Archiv vollständig entpackt ist.
-	s.removeGitManifest(repo.ID)
+	s.invalidateGitManifest(repo.ID, manifest)
 	downloadStarted := time.Now()
 	body, err := s.env.Git.Download(ctx, repo, sha)
 	if err != nil {
@@ -276,10 +276,21 @@ func (s *Server) syncRepo(ctx context.Context, repo gitsync.Repo, previousState 
 	if extracted.Skipped > 0 {
 		s.systemLine("GitHub %s: %d Einträge übergangen (Symlinks, gesperrte oder ungültige Pfade).", repo.Repository, extracted.Skipped)
 	}
+	// "Spiegeln" hat beim Entpacken schon alles entfernt, was nicht im Archiv ist. Eine leere Liste sagt nichts aus.
+	if treeErr == nil && !repo.Clean && len(tree.Entries) > 0 {
+		removed, kept := s.droppedFiles(repo, repos, tree, manifest)
+		if err := s.deleteDropped(removed); err != nil {
+			return fail(err)
+		}
+		s.reportKept(repo, kept)
+		if len(removed) > 0 {
+			s.systemLine("GitHub %s: %d im Repository gelöschte Dateien entfernt.", repo.Repository, len(removed))
+		}
+	}
 	s.systemLine("GitHub %s: auf %s aktualisiert (%s, %d Dateien).", repo.Repository, shortSHA(sha),
 		formatMiB(progress.bytes.Load()), progress.files.Load())
 	if treeErr == nil {
-		s.saveGitManifest(repo.ID, sha, tree)
+		s.saveGitManifest(repo, sha, tree)
 	}
 	result.Commit = sha
 	result.Changed = true

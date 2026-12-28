@@ -551,6 +551,161 @@ func TestGitSyncFetchesOnlyChangedFiles(t *testing.T) {
 	}
 }
 
+// Ohne "spiegeln": Im Repository gelöschte Dateien verschwinden, eigene und bearbeitete bleiben.
+func TestGitSyncRemovesDroppedFiles(t *testing.T) {
+	f := newFixture(t)
+	git := &fakeGit{}
+	f.env.Git = git
+	f.env.GitStateDir = filepath.Join(f.dir, "git")
+	files := map[string]string{}
+	for i := range 12 {
+		files[fmt.Sprintf("src/lua/datei%d.lua", i)] = fmt.Sprintf("print(%d)", i)
+	}
+	next := func(sha string, removed ...int) {
+		copied := map[string]string{}
+		for name, content := range files {
+			copied[name] = content
+		}
+		for _, i := range removed {
+			delete(copied, fmt.Sprintf("src/lua/datei%d.lua", i))
+		}
+		files = copied
+		git.set(sha, copied, nil)
+	}
+	next("1111111111111111111111111111111111111111")
+
+	cfg := testConfig()
+	cfg.Git = []gitsync.Repo{{ID: "repo1", Repository: "owner/repo", Source: "src", Path: "garrysmod"}}
+	instance := f.put(t, cfg)
+	root := filepath.Join(instance.VolumePath(), "garrysmod")
+	sync := func() server.GitResult {
+		t.Helper()
+		if err := instance.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateRunning)
+		results := <-f.reporter.Git
+		if err := instance.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateOffline)
+		return results[0]
+	}
+	exists := func(name string) bool {
+		_, err := os.Stat(filepath.Join(root, name))
+		return err == nil
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(when string, gone, there []string) {
+		t.Helper()
+		for _, name := range gone {
+			if exists(name) {
+				t.Errorf("%s: %s noch da", when, name)
+			}
+		}
+		for _, name := range there {
+			if !exists(name) {
+				t.Errorf("%s: %s fehlt", when, name)
+			}
+		}
+	}
+
+	if result := sync(); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	write("data/geheim.json", "{}")
+	write("lua/eigene.lua", "eigen")
+	// gleiche Länge wie das Original: Nur die Prüfsumme verrät die Änderung
+	write("lua/datei1.lua", "print(9)")
+	write("lua/datei2.lua", "print('länger')")
+
+	// Einzelabgleich
+	next("2222222222222222222222222222222222222222", 0, 1, 2)
+	if result := sync(); result.Error != "" || git.count() != 1 {
+		t.Fatalf("Einzelabgleich: %+v downloads=%d", result, git.count())
+	}
+	own := []string{"data/geheim.json", "lua/eigene.lua", "lua/datei1.lua", "lua/datei2.lua"}
+	check("Einzelabgleich", []string{"lua/datei0.lua"}, append(own, "lua/datei3.lua"))
+	if !consoleContains(instance, "/garrysmod/lua/datei1.lua gibt es im Repository nicht mehr, bleibt aber") {
+		t.Errorf("Hinweis auf die behaltene Datei fehlt: %q", instance.Console(100))
+	}
+
+	// GitHub liefert keine Dateiliste: Es bleibt bekannt, was aus dem Repository stammt. Der nächste Start räumt auf.
+	git.mu.Lock()
+	git.treeErr = errors.New("nicht verfügbar")
+	git.mu.Unlock()
+	next("3333333333333333333333333333333333333333", 3)
+	if result := sync(); result.Error != "" || git.count() != 2 {
+		t.Fatalf("ohne Dateiliste: %+v downloads=%d", result, git.count())
+	}
+	check("ohne Dateiliste", nil, append(own, "lua/datei3.lua"))
+	git.mu.Lock()
+	git.treeErr = nil
+	git.mu.Unlock()
+	next("4444444444444444444444444444444444444444", 4)
+	if result := sync(); result.Error != "" || git.count() != 3 {
+		t.Fatalf("Archiv: %+v downloads=%d", result, git.count())
+	}
+	check("Archiv", []string{"lua/datei3.lua", "lua/datei4.lua"}, append(own, "lua/datei5.lua"))
+
+	// Anderer Zielordner: Am alten Ort bleibt alles liegen
+	cfg.Git[0].Path = "neu"
+	if created, err := f.manager.Put(cfg); err != nil || created {
+		t.Fatalf("Konfiguration nicht übernommen: created=%v err=%v", created, err)
+	}
+	next("5555555555555555555555555555555555555555", 5)
+	if result := sync(); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	check("neuer Zielordner", nil, append(own, "lua/datei5.lua"))
+}
+
+// Liefert ein zweites Repository dieselbe Datei, bleibt sie.
+func TestGitSyncKeepsFilesOfOtherRepos(t *testing.T) {
+	f := newFixture(t)
+	git := &fakeGit{}
+	f.env.Git = git
+	f.env.GitStateDir = filepath.Join(f.dir, "git")
+	cfg := testConfig()
+	cfg.Git = []gitsync.Repo{
+		{ID: "repo1", Repository: "owner/eins", Source: "a", Path: "garrysmod"},
+		{ID: "repo2", Repository: "owner/zwei", Source: "b", Path: "garrysmod/lua"},
+	}
+	git.set("1111111111111111111111111111111111111111", map[string]string{
+		"a/lua/beide.lua": "gleich", "a/lua/eins.lua": "1", "a/bleibt.lua": "a", "b/beide.lua": "gleich",
+	}, nil)
+	instance := f.put(t, cfg)
+	for _, sha := range []string{"", "2222222222222222222222222222222222222222"} {
+		if sha != "" {
+			git.set(sha, map[string]string{"a/bleibt.lua": "a", "b/beide.lua": "gleich"}, nil)
+		}
+		if err := instance.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateRunning)
+		<-f.reporter.Git
+		if err := instance.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, instance, server.StateOffline)
+	}
+	root := filepath.Join(instance.VolumePath(), "garrysmod/lua")
+	if _, err := os.Stat(filepath.Join(root, "beide.lua")); err != nil {
+		t.Errorf("Datei des zweiten Repositories fehlt: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "eins.lua")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("gelöschte Datei noch da: %v", err)
+	}
+}
+
 func TestGitSyncProgressWhileGitHubBuildsArchive(t *testing.T) {
 	defer server.SetGitProgressInterval(20 * time.Millisecond)()
 	git := &fakeGit{slow: 5 * time.Millisecond, wait: 120 * time.Millisecond}

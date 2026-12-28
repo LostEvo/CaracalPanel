@@ -2931,7 +2931,7 @@
       "tokenHint": "Only for private repositories: fine-grained token with read access to “Contents”. Stored encrypted.",
       "tokenKeepHint": "A token is stored. Leave empty to keep it.",
       "clean": "Folder mirrors the repository",
-      "cleanHint": "Files in the target folder that are not in the repository are deleted on sync. Off: your own files (e.g. configs) are kept.",
+      "cleanHint": "Files in the target folder that are not in the repository are deleted on sync. Off: only files that came from the repository and were deleted there are removed. Your own files and files edited on the server stay in place.",
       "removeToken": "Remove token",
       "removeTokenHint": "The repository is public and no longer needs a token.",
       "connect": "Connect",
